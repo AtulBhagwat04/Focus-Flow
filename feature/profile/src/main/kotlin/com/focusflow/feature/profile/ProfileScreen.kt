@@ -76,30 +76,49 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.focusflow.core.designsystem.theme.FocusCardBorder
+import com.focusflow.core.designsystem.theme.FocusDarkText
+import com.focusflow.core.designsystem.theme.FocusDestructive
+import com.focusflow.core.designsystem.theme.FocusDestructiveBorder
+import com.focusflow.core.designsystem.theme.FocusDestructiveContainer
+import com.focusflow.core.designsystem.theme.FocusDivider
+import com.focusflow.core.designsystem.theme.FocusForestGreen
+import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
+import com.focusflow.core.designsystem.theme.FocusForestMintBadge
+import com.focusflow.core.designsystem.theme.FocusForestMintBg
+import com.focusflow.core.designsystem.theme.FocusInfo
+import com.focusflow.core.designsystem.theme.FocusInfoContainer
+import com.focusflow.core.designsystem.theme.FocusMutedText
+import com.focusflow.core.designsystem.theme.OutfitFontFamily
 import com.focusflow.core.designsystem.theme.FocusFlowTheme
 import com.focusflow.feature.profile.components.DataExportDialog
 import com.focusflow.feature.profile.components.DeleteAccountConfirmDialog
 import java.util.Locale
 
-private val DarkCharcoalText = Color(0xFF1B2B23)
-private val ForestGreenDeep = Color(0xFF1E4D38)
-private val ForestGreenMedium = Color(0xFF276A4E)
-private val MintBadgeBg = Color(0xFFDBEBDF)
-private val MintIconBg = Color(0xFFE2F0E7)
-private val PinkIconBg = Color(0xFFFDECEB)
-private val PinkIconTint = Color(0xFFD34848)
-private val BlueIconBg = Color(0xFFEBF0FA)
-private val BlueIconTint = Color(0xFF4A72B2)
-private val SignOutBg = Color(0xFFFDF0EF)
-private val SignOutBorder = Color(0xFFF7D8D6)
-private val SignOutText = Color(0xFFBA3B3B)
-private val MutedLabelColor = Color(0xFF6B7E74)
-private val ChevronTint = Color(0xFF8DA095)
-private val DividerColor = Color(0xFFF3F5F3)
-private val AvatarBadgeBg = Color(0xFFD8E8DD)
-private val AvatarRingTrackColor = Color(0xFFD4E3DA)
+private val DarkCharcoalText = FocusDarkText
+private val ForestGreenDeep = FocusForestGreenDeep
+private val ForestGreenMedium = FocusForestGreen
+private val MintBadgeBg = FocusForestMintBadge
+private val MintIconBg = FocusForestMintBg
+private val PinkIconBg = FocusDestructiveContainer
+private val PinkIconTint = FocusDestructive
+private val BlueIconBg = FocusInfoContainer
+private val BlueIconTint = FocusInfo
+private val SignOutBg = FocusDestructiveContainer
+private val SignOutBorder = FocusDestructiveBorder
+private val SignOutText = FocusDestructive
+private val MutedLabelColor = FocusMutedText
+private val ChevronTint = FocusMutedText
+private val DividerColor = FocusDivider
+private val AvatarBadgeBg = FocusForestMintBadge
+private val AvatarRingTrackColor = FocusCardBorder
 private val FallbackScreenBg = Color(0xFFE8EFE9)
-private val StatDividerColor = Color(0xFFEAEAEA)
+private val StatDividerColor = FocusDivider
 
 @Composable
 fun ProfileScreen(
@@ -173,7 +192,7 @@ fun ProfileScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(FallbackScreenBg),
+            .background(Color.White),
     ) {
         Image(
             painter = painterResource(id = com.focusflow.core.designsystem.R.drawable.bg_home_screen),
@@ -442,24 +461,34 @@ private fun ProfileAvatarRing(
             )
         }
 
-        Surface(
-            shape = CircleShape,
-            color = AvatarBadgeBg,
-            border = BorderStroke(2.dp, Color.White),
-            shadowElevation = 2.dp,
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .offset(x = 2.dp, y = 2.dp)
-                .size(30.dp)
-                .clickable(onClick = onEditProfile),
+                .offset(x = 6.dp, y = 6.dp)
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(CircleShape)
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    onClick = onEditProfile,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = "Edit Profile",
-                    tint = ForestGreenDeep,
-                    modifier = Modifier.size(15.dp),
-                )
+            Surface(
+                shape = CircleShape,
+                color = AvatarBadgeBg,
+                border = BorderStroke(2.dp, Color.White),
+                shadowElevation = 2.dp,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Edit Profile",
+                        tint = ForestGreenDeep,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }
@@ -672,7 +701,12 @@ private fun SettingRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .defaultMinSize(minHeight = 52.dp)
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = onClick,
+            )
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -779,6 +813,7 @@ private fun EditProfileDialog(
             TextButton(
                 onClick = { onConfirm(nameInput.trim()) },
                 enabled = nameInput.isNotBlank(),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {
                 Text(
                     text = "Save",
@@ -788,7 +823,10 @@ private fun EditProfileDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) {
                 Text(
                     text = "Cancel",
                     color = MutedLabelColor,
@@ -830,7 +868,17 @@ private fun WeeklyGoalDialog(
                         border = if (isSelected) BorderStroke(1.dp, Color(0xFFC7DBCB)) else null,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelectGoal(goal) },
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onSelectGoal(goal) },
+                            )
+                            .semantics {
+                                role = Role.RadioButton
+                                selected = isSelected
+                            },
                     ) {
                         Row(
                             modifier = Modifier

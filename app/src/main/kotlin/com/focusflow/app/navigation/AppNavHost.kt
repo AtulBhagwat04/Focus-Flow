@@ -85,6 +85,7 @@ import com.focusflow.app.system.permission.AndroidPermissionChecker
 import com.focusflow.core.designsystem.theme.FocusCardBorder
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
 import com.focusflow.core.designsystem.theme.FocusNavInactive
+import com.focusflow.core.designsystem.theme.OutfitFontFamily
 import com.focusflow.feature.home.HomeScreen
 import com.focusflow.feature.home.login.LoginScreen
 import com.focusflow.feature.home.onboarding.OnboardingScreen
@@ -188,13 +189,22 @@ fun AppNavHost(
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
     val isFullscreenRoute = currentRoute == ROUTE_LOGIN || currentRoute == ROUTE_ONBOARDING
-    val isScenicEdgeToEdgeRoute =
-        isFullscreenRoute || currentRoute == ROUTE_HOME || currentRoute == ROUTE_FOCUS || currentRoute == ROUTE_PROFILE
     val isFocusingByTask = currentRoute == ROUTE_FOCUS && activeTask != null
+    // Show bottom bar only on the four top-level tab destinations
     val showBottomBar = !isFullscreenRoute &&
-        currentRoute != ROUTE_LIMITS &&
-        currentRoute != ROUTE_PROFILE &&
+        (currentRoute == ROUTE_HOME ||
+            currentRoute == ROUTE_FOCUS ||
+            currentRoute == ROUTE_TASKS ||
+            currentRoute == ROUTE_STATS) &&
         !isFocusingByTask
+    val isScenicEdgeToEdgeRoute =
+        isFullscreenRoute ||
+            showBottomBar ||
+            currentRoute == ROUTE_HOME ||
+            currentRoute == ROUTE_FOCUS ||
+            currentRoute == ROUTE_TASKS ||
+            currentRoute == ROUTE_STATS ||
+            currentRoute == ROUTE_PROFILE
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -387,7 +397,7 @@ private fun FocusFlowBottomBarContent(
             shape = RoundedCornerShape(40.dp),
             color = Color.White.copy(alpha = 0.98f),
             shadowElevation = 10.dp,
-            border = BorderStroke(1.2.dp, Color(0xFFE2EBE5).copy(alpha = 0.85f)),
+            border = BorderStroke(1.2.dp, FocusCardBorder.copy(alpha = 0.85f)),
         ) {
             Row(
                 modifier = Modifier
@@ -420,6 +430,7 @@ private fun FocusNavBarItem(
 
     Box(
         modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(28.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -455,6 +466,7 @@ private fun FocusNavBarItem(
                     Spacer(modifier = Modifier.width(9.dp))
                     Text(
                         text = label,
+                        fontFamily = OutfitFontFamily,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,

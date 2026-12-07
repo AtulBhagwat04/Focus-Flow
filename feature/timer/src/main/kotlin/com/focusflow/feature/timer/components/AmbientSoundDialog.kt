@@ -49,6 +49,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.selected
+import com.focusflow.core.designsystem.theme.FocusCardBorder
 import com.focusflow.core.designsystem.theme.FocusForestGreen
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
 import com.focusflow.core.designsystem.theme.FocusForestMintBg
@@ -77,7 +82,7 @@ fun AmbientSoundDialog(
                 .clip(RoundedCornerShape(26.dp)),
             shape = RoundedCornerShape(26.dp),
             color = Color.White,
-            border = BorderStroke(1.2.dp, Color(0xFFCCE3D5)),
+            border = BorderStroke(1.2.dp, FocusCardBorder),
             shadowElevation = 8.dp,
         ) {
             Column(
@@ -121,22 +126,29 @@ fun AmbientSoundDialog(
 
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFF1F6F3))
                             .clickable(
-                                indication = ripple(bounded = true, radius = 16.dp),
-                                interactionSource = null,
+                                indication = ripple(bounded = true, radius = 20.dp),
+                                interactionSource = remember { MutableInteractionSource() },
                                 onClick = onDismiss,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Close",
-                            tint = Color(0xFF2E483A),
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFF1F6F3)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Close",
+                                tint = Color(0xFF2E483A),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
 
@@ -166,20 +178,22 @@ fun AmbientSoundDialog(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .clickable(
                                     indication = ripple(bounded = true),
-                                    interactionSource = null,
+                                    interactionSource = remember { MutableInteractionSource() },
                                     onClick = { onSelectSound(sound) },
                                 )
                                 .semantics {
                                     role = Role.RadioButton
+                                    this.selected = isSelected
                                 },
                             shape = RoundedCornerShape(16.dp),
                             color = if (isSelected) Color(0xFFF0F7F3) else Color.White,
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) FocusForestGreenDeep else Color(0xFFE2EBE5),
+                                color = if (isSelected) FocusForestGreenDeep else FocusCardBorder,
                             ),
                         ) {
                             Row(

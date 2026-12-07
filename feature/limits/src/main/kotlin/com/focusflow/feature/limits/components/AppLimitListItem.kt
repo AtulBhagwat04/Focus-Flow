@@ -39,6 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.remember
+import com.focusflow.core.designsystem.theme.FocusSwitchTrackUnchecked
 import com.focusflow.core.designsystem.theme.FocusCardBorder
 import com.focusflow.core.designsystem.theme.FocusDarkText
 import com.focusflow.core.designsystem.theme.FocusForestGreen
@@ -49,7 +54,6 @@ import com.focusflow.core.designsystem.theme.FocusForestMintBorder
 import com.focusflow.core.designsystem.theme.FocusMutedText
 import com.focusflow.feature.limits.AppLimitUiItem
 
-private val SwitchTrackUnchecked = Color(0xFFDCE6DF)
 private val SwitchDisabledTrack = Color(0xFFEFEFEF)
 private val SwitchDisabledThumb = Color(0xFFCCCCCC)
 private val LimitButtonBgDefault = Color(0xFFEBF2ED)
@@ -65,7 +69,7 @@ fun AppLimitListItem(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFE2EBE5)),
+        border = BorderStroke(1.dp, FocusCardBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(
@@ -183,14 +187,15 @@ private fun LimitOptionButton(
     val borderColor = if (hasLimit) FocusForestMintBorder.copy(alpha = 0.5f) else Color.Transparent
     val iconTint = if (hasLimit) FocusForestGreenDeep else Color(0xFF2E533E)
 
-    Surface(
-        shape = CircleShape,
-        color = bgColor,
-        border = BorderStroke(1.dp, borderColor),
+    Box(
         modifier = Modifier
-            .size(38.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(
+                indication = ripple(bounded = true, radius = 22.dp),
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = onClick,
+            )
             .semantics {
                 role = Role.Button
                 contentDescription = if (hasLimit) {
@@ -199,14 +204,22 @@ private fun LimitOptionButton(
                     "Set time limit for ${item.appName}"
                 }
             },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Outlined.Timer,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp),
-            )
+        Surface(
+            shape = CircleShape,
+            color = bgColor,
+            border = BorderStroke(1.dp, borderColor),
+            modifier = Modifier.size(38.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Outlined.Timer,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -225,12 +238,12 @@ private fun BlockToggleSwitch(
 
     Switch(
         checked = checked,
-        onCheckedChange = { onToggle(!checked) },
+        onCheckedChange = { onToggle(it) },
         enabled = !item.isSafeListed,
         colors = SwitchDefaults.colors(
             checkedThumbColor = Color.White,
             checkedTrackColor = FocusForestGreenDeep,
-            uncheckedTrackColor = SwitchTrackUnchecked,
+            uncheckedTrackColor = FocusSwitchTrackUnchecked,
             uncheckedThumbColor = Color.White,
             checkedBorderColor = Color.Transparent,
             uncheckedBorderColor = Color.Transparent,

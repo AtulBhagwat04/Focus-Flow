@@ -46,6 +46,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.remember
+import com.focusflow.core.designsystem.theme.FocusCardBorder
 import com.focusflow.core.designsystem.theme.FocusDarkText
 import com.focusflow.core.designsystem.theme.FocusForestGreen
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
@@ -92,7 +96,7 @@ fun ActiveTaskFocusCard(
             ),
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
-        border = BorderStroke(1.2.dp, Color(0xFFCCE3D5)),
+        border = BorderStroke(1.2.dp, FocusCardBorder),
     ) {
         Column(
             modifier = Modifier
@@ -161,15 +165,14 @@ fun ActiveTaskFocusCard(
                     }
 
                     if (canClear) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFF1F6F3))
                                 .clickable(
-                                    indication = ripple(bounded = true, radius = 13.dp),
-                                    interactionSource = null,
+                                    indication = ripple(bounded = true, radius = 20.dp),
+                                    interactionSource = remember { MutableInteractionSource() },
                                     onClick = onClearTask,
                                 )
                                 .semantics {
@@ -178,12 +181,20 @@ fun ActiveTaskFocusCard(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = null,
-                                tint = Color(0xFF2E483A),
-                                modifier = Modifier.size(14.dp),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFF1F6F3)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = null,
+                                    tint = Color(0xFF2E483A),
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
                         }
                     }
                 }

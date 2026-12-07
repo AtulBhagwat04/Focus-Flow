@@ -5,12 +5,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +33,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -467,7 +470,7 @@ private fun GoogleSignInButton(
 }
 
 /**
- * Clickable legal terms and privacy disclaimer.
+ * Clickable legal terms and privacy disclaimer with accessible touch targets.
  */
 @Composable
 private fun LegalDisclaimerSection(
@@ -485,38 +488,59 @@ private fun LegalDisclaimerSection(
             color = FocusMutedText,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(3.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Text(
-                text = stringResource(R.string.login_terms_of_service),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = FocusForestGreen,
-                textDecoration = TextDecoration.Underline,
+            val termsInteraction = remember { MutableInteractionSource() }
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .clickable(onClick = onTermsClick)
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
-            )
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(
+                        indication = ripple(bounded = true),
+                        interactionSource = termsInteraction,
+                        onClick = onTermsClick,
+                    )
+                    .semantics { role = Role.Button }
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.login_terms_of_service),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = FocusForestGreen,
+                    textDecoration = TextDecoration.Underline,
+                )
+            }
             Text(
                 text = stringResource(R.string.login_and),
                 fontSize = 12.sp,
                 color = FocusMutedText,
             )
-            Text(
-                text = stringResource(R.string.login_privacy_policy),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = FocusForestGreen,
-                textDecoration = TextDecoration.Underline,
+            val privacyInteraction = remember { MutableInteractionSource() }
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .clickable(onClick = onPrivacyClick)
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
-            )
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(
+                        indication = ripple(bounded = true),
+                        interactionSource = privacyInteraction,
+                        onClick = onPrivacyClick,
+                    )
+                    .semantics { role = Role.Button }
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.login_privacy_policy),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = FocusForestGreen,
+                    textDecoration = TextDecoration.Underline,
+                )
+            }
         }
     }
 }
