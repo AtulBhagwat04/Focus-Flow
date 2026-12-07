@@ -1,4 +1,4 @@
-﻿package com.focusflow.feature.home
+package com.focusflow.feature.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -8,11 +8,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,15 +102,31 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.selected
 import com.focusflow.core.designsystem.component.CustomDurationDialog
 import com.focusflow.core.designsystem.component.FocusFlowActionButton
 import com.focusflow.core.designsystem.theme.FocusCardBorder
+import com.focusflow.core.designsystem.theme.FocusDarkText
+import com.focusflow.core.designsystem.theme.FocusDestructive
+import com.focusflow.core.designsystem.theme.FocusDestructiveBorder
+import com.focusflow.core.designsystem.theme.FocusDestructiveContainer
+import com.focusflow.core.designsystem.theme.FocusFlowDimensions
 import com.focusflow.core.designsystem.theme.FocusFlowTheme
 import com.focusflow.core.designsystem.theme.FocusForestGreen
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
+import com.focusflow.core.designsystem.theme.FocusForestMintBadge
 import com.focusflow.core.designsystem.theme.FocusForestMintBg
 import com.focusflow.core.designsystem.theme.FocusForestMintBorder
+import com.focusflow.core.designsystem.theme.FocusInfo
+import com.focusflow.core.designsystem.theme.FocusInfoBorder
+import com.focusflow.core.designsystem.theme.FocusInfoContainer
 import com.focusflow.core.designsystem.theme.FocusMutedText
+import com.focusflow.core.designsystem.theme.FocusSuccess
+import com.focusflow.core.designsystem.theme.FocusSuccessBorder
+import com.focusflow.core.designsystem.theme.FocusSuccessContainer
+import com.focusflow.core.designsystem.theme.FocusWarning
+import com.focusflow.core.designsystem.theme.FocusWarningBorder
+import com.focusflow.core.designsystem.theme.FocusWarningContainer
 import com.focusflow.core.designsystem.theme.OutfitFontFamily
 
 
@@ -251,7 +269,6 @@ fun HomeScreenContent(
                     onNavigateToStats = onNavigateToStats,
                     onNavigateToTasks = onNavigateToTasks,
                     onFocusModeClicked = { showFocusModeDialog = true },
-                    onSeeAllClicked = onNavigateToLimits,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -330,9 +347,10 @@ private fun HomeGreetingSection(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = greeting,
+                fontFamily = OutfitFontFamily,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF64748B),
+                color = FocusMutedText,
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -343,13 +361,15 @@ private fun HomeGreetingSection(
             ) {
                 Text(
                     text = stringResource(R.string.home_headline_lets),
+                    fontFamily = OutfitFontFamily,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
+                    color = FocusDarkText,
                     letterSpacing = (-0.5).sp,
                 )
                 Text(
                     text = stringResource(R.string.home_headline_focus_word),
+                    fontFamily = OutfitFontFamily,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = FocusForestGreen,
@@ -357,9 +377,10 @@ private fun HomeGreetingSection(
                 )
                 Text(
                     text = stringResource(R.string.home_headline_today_word),
+                    fontFamily = OutfitFontFamily,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
+                    color = FocusDarkText,
                     letterSpacing = (-0.5).sp,
                 )
             }
@@ -368,9 +389,10 @@ private fun HomeGreetingSection(
 
             Text(
                 text = stringResource(R.string.home_headline_small_steps),
+                fontFamily = OutfitFontFamily,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Normal,
-                color = Color(0xFF64748B),
+                color = FocusMutedText,
             )
         }
 
@@ -463,44 +485,48 @@ private fun HeroFocusCard(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSessionRunning) Color(0xFFD4F3E1) else Color(0xFFFEF3C7),
-                            border = BorderStroke(1.dp, if (isSessionRunning) Color(0xFFBAE6CD) else Color(0xFFFDE68A)),
+                            color = if (isSessionRunning) FocusSuccessContainer else FocusWarningContainer,
+                            border = BorderStroke(1.dp, if (isSessionRunning) FocusSuccessBorder else FocusWarningBorder),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(if (isSessionRunning) Color(0xFF16A34A) else Color(0xFFD97706)),
+                                        .background(if (isSessionRunning) FocusSuccess else FocusWarning),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (isSessionRunning) stringResource(R.string.home_session_active_focusing)
                                            else stringResource(R.string.home_session_active_paused),
+                                    fontFamily = OutfitFontFamily,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSessionRunning) Color(0xFF14532D) else Color(0xFF92400E),
+                                    color = if (isSessionRunning) FocusForestGreenDeep else Color(0xFF92400E),
                                 )
                             }
                         }
 
+                        val openFocusInteractionSource = remember { MutableInteractionSource() }
                         Row(
                             modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp, minWidth = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(
                                     indication = ripple(bounded = true),
-                                    interactionSource = null,
+                                    interactionSource = openFocusInteractionSource,
                                     onClick = onOpenFocusScreen,
                                 )
-                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = stringResource(R.string.home_session_open_focus_screen),
-                                fontSize = 12.sp,
+                                fontFamily = OutfitFontFamily,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = FocusForestGreenDeep,
                             )
@@ -525,25 +551,26 @@ private fun HeroFocusCard(
                         Column {
                             Text(
                                 text = formattedSessionTime,
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = FontFamily.Monospace,
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF14291E),
+                                color = FocusDarkText,
                                 letterSpacing = (-0.5).sp,
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             val remainingMinutes = ((sessionRemainingMs + 59_999L) / 60_000L).coerceAtLeast(0L)
                             Text(
                                 text = "$selectedDurationMinutes min • $remainingMinutes min ${stringResource(R.string.home_session_remaining)}",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = OutfitFontFamily,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF234434),
+                                color = FocusMutedText,
                             )
                         }
 
                         Text(
                             text = "${(sessionProgress.coerceIn(0f, 1f) * 100).toInt()}%",
+                            fontFamily = OutfitFontFamily,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = FocusForestGreenDeep,
@@ -556,15 +583,15 @@ private fun HeroFocusCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(2.5.dp))
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
                             .background(Color(0xFFE4ECE6)),
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(fraction = sessionProgress.coerceIn(0f, 1f))
-                                .clip(RoundedCornerShape(2.5.dp))
+                                .clip(RoundedCornerShape(3.dp))
                                 .background(FocusForestGreenDeep),
                         )
                     }
@@ -578,24 +605,26 @@ private fun HeroFocusCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Pause or Resume
+                        val pauseInteractionSource = remember { MutableInteractionSource() }
                         Surface(
                             modifier = Modifier
                                 .weight(1.4f)
-                                .height(44.dp)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .height(48.dp)
                                 .shadow(
-                                    elevation = 4.dp,
-                                    shape = RoundedCornerShape(22.dp),
+                                    elevation = 3.dp,
+                                    shape = RoundedCornerShape(24.dp),
                                     ambientColor = Color(0x201B4E36),
                                     spotColor = Color(0x351B4E36),
                                 )
-                                .clip(RoundedCornerShape(22.dp))
+                                .clip(RoundedCornerShape(24.dp))
                                 .clickable(
                                     indication = ripple(bounded = true),
-                                    interactionSource = null,
+                                    interactionSource = pauseInteractionSource,
                                     onClick = if (isSessionRunning) onPauseFocus else onResumeFocus,
                                 )
                                 .semantics { role = Role.Button },
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = FocusForestGreenDeep,
                         ) {
                             Row(
@@ -607,7 +636,7 @@ private fun HeroFocusCard(
                                     imageVector = if (isSessionRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                     contentDescription = null,
                                     tint = Color.White,
-                                    modifier = Modifier.size(17.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
@@ -622,24 +651,26 @@ private fun HeroFocusCard(
                         }
 
                         // End Session (Solid White Pill with Forest Green contrast)
+                        val stopInteractionSource = remember { MutableInteractionSource() }
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .height(48.dp)
                                 .shadow(
-                                    elevation = 2.dp,
-                                    shape = RoundedCornerShape(22.dp),
+                                    elevation = 1.5.dp,
+                                    shape = RoundedCornerShape(24.dp),
                                     ambientColor = Color(0x101B4E36),
                                     spotColor = Color(0x1A1B4E36),
                                 )
-                                .clip(RoundedCornerShape(22.dp))
+                                .clip(RoundedCornerShape(24.dp))
                                 .clickable(
                                     indication = ripple(bounded = true),
-                                    interactionSource = null,
+                                    interactionSource = stopInteractionSource,
                                     onClick = onStopFocus,
                                 )
                                 .semantics { role = Role.Button },
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = Color.White,
                             border = BorderStroke(1.5.dp, Color(0xFFCCE3D5)),
                         ) {
@@ -676,10 +707,10 @@ private fun HeroFocusCard(
                 ) {
                     Text(
                         text = stringResource(R.string.home_hero_title),
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = OutfitFontFamily,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF14291E),
+                        color = FocusDarkText,
                         letterSpacing = (-0.3).sp,
                         textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
@@ -689,10 +720,10 @@ private fun HeroFocusCard(
 
                     Text(
                         text = stringResource(R.string.home_hero_subtitle),
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = OutfitFontFamily,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
-                        color = Color(0xFF4A5D52),
+                        color = FocusMutedText,
                         lineHeight = 17.sp,
                         textAlign = TextAlign.Start,
                         modifier = Modifier.fillMaxWidth(),
@@ -732,20 +763,22 @@ private fun HeroFocusCard(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     // "Start Focus" CTA Button (Wide Pill)
+                    val startInteractionSource = remember { MutableInteractionSource() }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .height(48.dp)
                             .shadow(
-                                elevation = 4.dp,
-                                shape = RoundedCornerShape(23.dp),
+                                elevation = 3.dp,
+                                shape = RoundedCornerShape(24.dp),
                                 ambientColor = Color(0x201B4E36),
                                 spotColor = Color(0x351B4E36),
                             )
-                            .clip(RoundedCornerShape(23.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .clickable(
                                 indication = ripple(bounded = true),
-                                interactionSource = null,
+                                interactionSource = startInteractionSource,
                                 onClickLabel = startFocusActionLabel,
                                 onClick = onStartFocus,
                             )
@@ -791,59 +824,68 @@ private fun DurationPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     val bgColor by animateColorAsState(
         targetValue = if (isSelected) FocusForestGreenDeep else Color.White,
         animationSpec = tween(durationMillis = 200),
         label = "pill_bg",
     )
-    val numberColor = if (isSelected) Color.White else Color(0xFF14291E)
+    val numberColor = if (isSelected) Color.White else FocusDarkText
     val unitColor = if (isSelected) Color(0xD9FFFFFF) else FocusForestGreenDeep
     val borderColor = if (isSelected) FocusForestGreenDeep else Color(0xFFCCE3D5)
 
-    Surface(
+    Box(
         modifier = modifier
-            .height(46.dp)
-            .shadow(
-                elevation = if (isSelected) 3.dp else 2.dp,
-                shape = RoundedCornerShape(12.dp),
-                ambientColor = if (isSelected) Color(0x201B4E36) else Color(0x06000000),
-                spotColor = if (isSelected) Color(0x351B4E36) else Color(0x0C000000),
-            )
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(
                 indication = ripple(bounded = true),
-                interactionSource = null,
+                interactionSource = interactionSource,
                 onClick = onClick,
             )
             .semantics {
                 role = Role.RadioButton
+                this.selected = isSelected
                 this.contentDescription = "$durationNumber $unitLabel"
             },
-        shape = RoundedCornerShape(12.dp),
-        color = bgColor,
-        border = BorderStroke(1.2.dp, borderColor),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .shadow(
+                    elevation = if (isSelected) 3.dp else 1.5.dp,
+                    shape = RoundedCornerShape(12.dp),
+                    ambientColor = if (isSelected) Color(0x201B4E36) else Color(0x06000000),
+                    spotColor = if (isSelected) Color(0x351B4E36) else Color(0x0C000000),
+                ),
+            shape = RoundedCornerShape(12.dp),
+            color = bgColor,
+            border = BorderStroke(1.2.dp, borderColor),
         ) {
-            Text(
-                text = durationNumber,
-                fontFamily = OutfitFontFamily,
-                fontSize = 15.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = numberColor,
-                lineHeight = 16.sp,
-            )
-            Text(
-                text = unitLabel,
-                fontFamily = OutfitFontFamily,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = unitColor,
-                lineHeight = 11.sp,
-            )
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = durationNumber,
+                    fontFamily = OutfitFontFamily,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = numberColor,
+                    lineHeight = 16.sp,
+                )
+                Text(
+                    text = unitLabel,
+                    fontFamily = OutfitFontFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = unitColor,
+                    lineHeight = 11.sp,
+                )
+            }
         }
     }
 }
@@ -856,6 +898,7 @@ private fun CustomPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     val bgColor by animateColorAsState(
         targetValue = if (isSelected) FocusForestGreenDeep else Color.White,
         animationSpec = tween(durationMillis = 200),
@@ -864,65 +907,73 @@ private fun CustomPill(
     val borderColor = if (isSelected) FocusForestGreenDeep else Color(0xFFCCE3D5)
     val customCd = if (isSelected) "$customMinutes $unitLabel" else stringResource(R.string.home_hero_custom)
 
-    Surface(
+    Box(
         modifier = modifier
-            .height(46.dp)
-            .shadow(
-                elevation = if (isSelected) 3.dp else 2.dp,
-                shape = RoundedCornerShape(12.dp),
-                ambientColor = if (isSelected) Color(0x201B4E36) else Color(0x06000000),
-                spotColor = if (isSelected) Color(0x351B4E36) else Color(0x0C000000),
-            )
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(
                 indication = ripple(bounded = true),
-                interactionSource = null,
+                interactionSource = interactionSource,
                 onClick = onClick,
             )
             .semantics {
                 role = Role.RadioButton
+                this.selected = isSelected
                 this.contentDescription = customCd
             },
-        shape = RoundedCornerShape(12.dp),
-        color = bgColor,
-        border = BorderStroke(1.2.dp, borderColor),
+        contentAlignment = Alignment.Center,
     ) {
-        if (isSelected) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = customMinutes.toString(),
-                    fontFamily = OutfitFontFamily,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    lineHeight = 16.sp,
-                )
-                Text(
-                    text = unitLabel,
-                    fontFamily = OutfitFontFamily,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xD9FFFFFF),
-                    lineHeight = 11.sp,
-                )
-            }
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_hero_custom),
-                    fontFamily = OutfitFontFamily,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF14291E),
-                    textAlign = TextAlign.Center,
-                )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .shadow(
+                    elevation = if (isSelected) 3.dp else 1.5.dp,
+                    shape = RoundedCornerShape(12.dp),
+                    ambientColor = if (isSelected) Color(0x201B4E36) else Color(0x06000000),
+                    spotColor = if (isSelected) Color(0x351B4E36) else Color(0x0C000000),
+                ),
+            shape = RoundedCornerShape(12.dp),
+            color = bgColor,
+            border = BorderStroke(1.2.dp, borderColor),
+        ) {
+            if (isSelected) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = customMinutes.toString(),
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        lineHeight = 16.sp,
+                    )
+                    Text(
+                        text = unitLabel,
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xD9FFFFFF),
+                        lineHeight = 11.sp,
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_hero_custom),
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = FocusDarkText,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -938,57 +989,18 @@ private fun QuickActionsSection(
     onNavigateToStats: () -> Unit,
     onNavigateToTasks: () -> Unit,
     onFocusModeClicked: () -> Unit,
-    onSeeAllClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
         // Section Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.home_section_quick_actions),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF0F172A),
-                letterSpacing = (-0.3).sp,
-            )
-
-            // "See All >" Pill Button
-            Surface(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(
-                        indication = ripple(bounded = true),
-                        interactionSource = null,
-                        onClick = onSeeAllClicked,
-                    )
-                    .semantics { role = Role.Button },
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFFEFF5F1),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_action_see_all),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A),
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = Color(0xFF0F172A),
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
-            }
-        }
+        Text(
+            text = stringResource(R.string.home_section_quick_actions),
+            fontFamily = OutfitFontFamily,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = FocusDarkText,
+            letterSpacing = (-0.3).sp,
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -1002,14 +1014,14 @@ private fun QuickActionsSection(
         ) {
             QuickActionPill(
                 title = stringResource(R.string.home_action_block_apps),
-                containerColor = Color(0xFFFDF1F0),
-                borderColor = Color(0xFFFCDADA),
+                containerColor = FocusDestructiveContainer,
+                borderColor = FocusDestructiveBorder,
                 iconBadgeBg = Color(0xFFFDDCDC),
                 iconContent = {
                     Icon(
                         imageVector = Icons.Outlined.Block,
                         contentDescription = null,
-                        tint = Color(0xFFDC2626),
+                        tint = FocusDestructive,
                         modifier = Modifier.size(15.dp),
                     )
                 },
@@ -1018,12 +1030,12 @@ private fun QuickActionsSection(
 
             QuickActionPill(
                 title = stringResource(R.string.home_action_focus_stats),
-                containerColor = Color(0xFFEDF7F1),
-                borderColor = Color(0xFFD6EDE0),
-                iconBadgeBg = Color(0xFFD4F3E1),
+                containerColor = FocusSuccessContainer.copy(alpha = 0.5f),
+                borderColor = FocusSuccessBorder,
+                iconBadgeBg = FocusSuccessContainer,
                 iconContent = {
                     BarChartStatsIcon(
-                        tint = Color(0xFF144D31),
+                        tint = FocusForestGreenDeep,
                         modifier = Modifier.size(15.dp),
                     )
                 },
@@ -1032,14 +1044,14 @@ private fun QuickActionsSection(
 
             QuickActionPill(
                 title = stringResource(R.string.home_action_tasks),
-                containerColor = Color(0xFFEFF5FE),
-                borderColor = Color(0xFFDCEAFE),
-                iconBadgeBg = Color(0xFFDCEAFE),
+                containerColor = FocusInfoContainer,
+                borderColor = FocusInfoBorder,
+                iconBadgeBg = FocusInfoContainer,
                 iconContent = {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Assignment,
                         contentDescription = null,
-                        tint = Color(0xFF2563EB),
+                        tint = FocusInfo,
                         modifier = Modifier.size(15.dp),
                     )
                 },
@@ -1048,12 +1060,12 @@ private fun QuickActionsSection(
 
             QuickActionPill(
                 title = stringResource(R.string.home_action_focus_mode_card),
-                containerColor = Color(0xFFEDF7F1),
-                borderColor = Color(0xFFD6EDE0),
-                iconBadgeBg = Color(0xFFD4F3E1),
+                containerColor = FocusForestMintBg,
+                borderColor = FocusForestMintBorder.copy(alpha = 0.6f),
+                iconBadgeBg = FocusForestMintBadge,
                 iconContent = {
                     SproutIcon(
-                        tint = Color(0xFF144D31),
+                        tint = FocusForestGreenDeep,
                         modifier = Modifier.size(15.dp),
                     )
                 },
@@ -1073,65 +1085,53 @@ private fun QuickActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
         modifier = modifier
-            .height(40.dp)
-            .shadow(
-                elevation = 1.dp,
-                shape = RoundedCornerShape(20.dp),
-                ambientColor = Color(0x06000000),
-                spotColor = Color(0x0A000000),
-            )
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(20.dp))
             .clickable(
                 indication = ripple(bounded = true),
-                interactionSource = null,
+                interactionSource = interactionSource,
                 onClick = onClick,
             )
             .semantics {
                 role = Role.Button
                 this.contentDescription = title
             },
-        shape = RoundedCornerShape(20.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier
-                .padding(start = 6.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            modifier = Modifier.height(42.dp),
+            shape = RoundedCornerShape(21.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
+            shadowElevation = 1.dp,
         ) {
-            // Icon Badge Circle
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(iconBadgeBg),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.padding(start = 6.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                iconContent()
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(iconBadgeBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    iconContent()
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Text(
+                    text = title,
+                    fontFamily = OutfitFontFamily,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = FocusDarkText,
+                )
             }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Title
-            Text(
-                text = title,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF0F172A),
-                maxLines = 1,
-            )
-
-            Spacer(modifier = Modifier.width(4.dp))
-
-            // Right Chevron
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = Color(0xFF64748B),
-                modifier = Modifier.size(13.dp),
-            )
         }
     }
 }
@@ -1277,22 +1277,25 @@ private fun WeeklyProgressCard(
                     )
                 }
 
+                val viewDetailsInteraction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .defaultMinSize(minHeight = 48.dp, minWidth = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable(
                             indication = ripple(bounded = true),
-                            interactionSource = null,
+                            interactionSource = viewDetailsInteraction,
                             onClick = onViewDetails,
                         )
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = "${stringResource(R.string.home_weekly_view_details)} >",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF64748B),
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = FocusForestGreenDeep,
                     )
                 }
             }
@@ -1562,15 +1565,22 @@ private fun FocusModeOption(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(
                 indication = ripple(bounded = true),
-                interactionSource = null,
+                interactionSource = interactionSource,
                 onClick = onClick,
-            ),
+            )
+            .semantics {
+                role = Role.RadioButton
+                this.selected = isSelected
+                this.contentDescription = "$title: $subtitle"
+            },
         shape = RoundedCornerShape(14.dp),
         color = if (isSelected) FocusForestMintBg else Color(0xFFF8FAF8),
         border = BorderStroke(
@@ -1581,21 +1591,23 @@ private fun FocusModeOption(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
                 Text(
                     text = title,
+                    fontFamily = OutfitFontFamily,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSelected) FocusForestGreenDeep else Color(0xFF0F172A),
+                    color = if (isSelected) FocusForestGreenDeep else FocusDarkText,
                 )
                 Text(
                     text = subtitle.replace("\n", " "),
+                    fontFamily = OutfitFontFamily,
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B),
+                    color = FocusMutedText,
                 )
             }
         }

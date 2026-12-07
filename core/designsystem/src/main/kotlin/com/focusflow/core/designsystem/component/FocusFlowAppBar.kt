@@ -2,12 +2,14 @@ package com.focusflow.core.designsystem.component
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -15,23 +17,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -155,7 +157,7 @@ fun FocusFlowAppBar(
 }
 
 /**
- * Signature FocusFlow back button (clean, frameless design).
+ * Signature FocusFlow back button (clean, frameless design with accessible 48dp touch target).
  */
 @Composable
 fun FocusFlowBackButton(
@@ -167,7 +169,7 @@ fun FocusFlowBackButton(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(40.dp),
+        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -180,6 +182,7 @@ fun FocusFlowBackButton(
 
 /**
  * Signature FocusFlow circular action button (e.g. sounds, menu, incognito, sync).
+ * Visually 40dp with a guaranteed 48dp minimum accessible touch target.
  */
 @Composable
 fun FocusFlowActionButton(
@@ -191,35 +194,43 @@ fun FocusFlowActionButton(
     iconTint: Color = FocusForestGreenDeep,
     borderColor: Color = FocusCardBorder,
 ) {
-    Surface(
-        shape = CircleShape,
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
         modifier = modifier
-            .size(40.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(CircleShape)
             .clickable(
-                indication = ripple(bounded = true, radius = 20.dp),
-                interactionSource = null,
+                indication = ripple(bounded = true, radius = 24.dp),
+                interactionSource = interactionSource,
                 onClick = onClick,
             )
             .semantics {
                 role = Role.Button
+                this.contentDescription = contentDescription
             },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp),
-            )
+        Surface(
+            shape = CircleShape,
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
+            modifier = Modifier.size(40.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
 
 /**
  * Signature FocusFlow chip / badge for app bar actions (e.g. "Today", "Host").
+ * Complies with 48dp minimum touch target when interactive.
  */
 @Composable
 fun FocusFlowChipBadge(
@@ -231,43 +242,50 @@ fun FocusFlowChipBadge(
     textColor: Color = FocusForestGreenDeep,
     borderColor: Color = FocusForestMintBorder.copy(alpha = 0.5f),
 ) {
-    Surface(
-        shape = CircleShape,
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
         modifier = modifier
             .then(
                 if (onClick != null) {
                     Modifier
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(CircleShape)
                         .clickable(
                             indication = ripple(bounded = true),
-                            interactionSource = null,
+                            interactionSource = interactionSource,
                             onClick = onClick,
                         )
+                        .semantics { role = Role.Button }
                 } else Modifier
             ),
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+        Surface(
+            shape = CircleShape,
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
         ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = textColor,
-                    modifier = Modifier.size(15.dp),
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = textColor,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                Text(
+                    text = text,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textColor,
                 )
-                Spacer(modifier = Modifier.width(4.dp))
             }
-            Text(
-                text = text,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = textColor,
-            )
         }
     }
 }

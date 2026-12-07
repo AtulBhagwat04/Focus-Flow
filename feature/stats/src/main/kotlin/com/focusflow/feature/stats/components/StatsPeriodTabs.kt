@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -82,6 +83,7 @@ fun StatsPeriodTabs(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -92,7 +94,7 @@ fun StatsPeriodTabs(
                             role = Role.Tab
                             selected = isSelected
                         }
-                        .padding(top = 6.dp),
+                        .padding(top = 8.dp),
                 ) {
                     Text(
                         text = label,

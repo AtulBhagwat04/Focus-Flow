@@ -1,4 +1,4 @@
-﻿package com.focusflow.feature.home.tasks
+package com.focusflow.feature.home.tasks
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -7,11 +7,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -463,41 +465,47 @@ private fun TasksHeaderRow(
 
         Spacer(modifier = Modifier.width(10.dp))
 
-        // "Today" Pill Chip
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = Color(0xFFE2EFE7),
-            border = BorderStroke(1.dp, Color(0xFFD0E4D8)),
+        // "Today" Pill Chip with accessible touch target
+        val todayInteraction = remember { MutableInteractionSource() }
+        Box(
             modifier = Modifier
+                .defaultMinSize(minHeight = 48.dp, minWidth = 48.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .clickable(
                     indication = ripple(bounded = true),
-                    interactionSource = null,
+                    interactionSource = todayInteraction,
                     onClick = onTodayClick,
                 )
                 .semantics {
                     role = Role.Button
                     contentDescription = "Filter by date: Today"
                 },
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFFE2EFE7),
+                border = BorderStroke(1.dp, Color(0xFFD0E4D8)),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.CalendarToday,
-                    contentDescription = null,
-                    tint = FocusForestGreenDeep,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = stringResource(R.string.tasks_chip_today),
-                    fontFamily = OutfitFontFamily,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = FocusForestGreenDeep,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CalendarToday,
+                        contentDescription = null,
+                        tint = FocusForestGreenDeep,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = stringResource(R.string.tasks_chip_today),
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = FocusForestGreenDeep,
+                    )
+                }
             }
         }
     }
@@ -660,15 +668,15 @@ private fun UpNextTaskCard(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Radio circle to mark completed
+            // Radio circle to mark completed (accessible 48dp touch target)
+            val checkInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
                     .clickable(
-                        indication = ripple(bounded = true),
-                        interactionSource = null,
+                        indication = ripple(bounded = true, radius = 24.dp),
+                        interactionSource = checkInteraction,
                         onClick = onToggle,
                     )
                     .semantics {
@@ -679,13 +687,13 @@ private fun UpNextTaskCard(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = Color.Transparent,
+                    color = Color.White,
                     border = BorderStroke(1.5.dp, FocusCircleRadioBorder),
-                    modifier = Modifier.size(19.dp),
+                    modifier = Modifier.size(20.dp),
                 ) {}
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(6.dp))
 
             // Title & duration / progress
             Column(modifier = Modifier.weight(1f)) {
@@ -757,32 +765,39 @@ private fun UpNextTaskCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
 
-            // Circular Play Button to start auto-managed focus session
-            Surface(
+            // Circular Play Button to start auto-managed focus session (accessible 48dp touch target)
+            val playInteraction = remember { MutableInteractionSource() }
+            Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
                     .clickable(
-                        indication = ripple(bounded = true),
-                        interactionSource = null,
+                        indication = ripple(bounded = true, radius = 24.dp),
+                        interactionSource = playInteraction,
                         onClick = onFocus,
                     )
                     .semantics {
                         role = Role.Button
                         contentDescription = "Start focus session for ${task.title}"
                     },
-                shape = CircleShape,
-                color = FocusForestMintBg,
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        tint = FocusForestGreenDeep,
-                        modifier = Modifier.size(15.dp),
-                    )
+                Surface(
+                    modifier = Modifier.size(34.dp),
+                    shape = CircleShape,
+                    color = FocusForestMintBg,
+                    border = BorderStroke(1.dp, FocusCardBorder),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = FocusForestGreenDeep,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
         }
@@ -812,15 +827,15 @@ private fun CompletedTaskCard(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Checked Circle
+            // Checked Circle (accessible 48dp touch target)
+            val uncheckInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
-                    .background(FocusForestGreenDeep)
                     .clickable(
-                        indication = ripple(bounded = true),
-                        interactionSource = null,
+                        indication = ripple(bounded = true, radius = 24.dp),
+                        interactionSource = uncheckInteraction,
                         onClick = onToggle,
                     )
                     .semantics {
@@ -829,12 +844,20 @@ private fun CompletedTaskCard(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(13.dp),
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = FocusForestGreenDeep,
+                    modifier = Modifier.size(20.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -1152,23 +1175,26 @@ private fun AddTaskDialog(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // 5. Action Buttons (Cancel + Create Task - equal 1f size, duration/arrow removed)
+                    // 5. Action Buttons (Cancel + Create Task - equal 1f size with accessible 48dp touch targets)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Cancel Button (weight 1f)
+                        val cancelInteraction = remember { MutableInteractionSource() }
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .height(48.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable(
                                     indication = ripple(bounded = true),
-                                    interactionSource = null,
+                                    interactionSource = cancelInteraction,
                                     onClick = onDismiss,
-                                ),
+                                )
+                                .semantics { role = Role.Button },
                             shape = RoundedCornerShape(14.dp),
                             color = Color.White,
                             border = BorderStroke(1.2.dp, Color(0xFFCBD5E1)),
@@ -1189,12 +1215,14 @@ private fun AddTaskDialog(
 
                         // Create Task Button (weight 1f, centered label)
                         val isEnabled = taskTitle.isNotBlank() && effectiveDuration > 0
+                        val addInteraction = remember { MutableInteractionSource() }
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .height(48.dp)
                                 .shadow(
-                                    elevation = if (isEnabled) 4.dp else 0.dp,
+                                    elevation = if (isEnabled) 3.dp else 0.dp,
                                     shape = RoundedCornerShape(14.dp),
                                     ambientColor = Color(0x201B4E36),
                                     spotColor = Color(0x351B4E36),
@@ -1203,13 +1231,14 @@ private fun AddTaskDialog(
                                 .clickable(
                                     enabled = isEnabled,
                                     indication = ripple(bounded = true),
-                                    interactionSource = null,
+                                    interactionSource = addInteraction,
                                     onClick = {
                                         if (isEnabled) {
                                             onAddTask(taskTitle.trim(), effectiveDuration)
                                         }
                                     },
-                                ),
+                                )
+                                .semantics { role = Role.Button },
                             shape = RoundedCornerShape(14.dp),
                             color = if (isEnabled) FocusForestGreenDeep else Color(0xFFDCE6DF),
                         ) {
@@ -1560,23 +1589,26 @@ private fun EditTaskDialog(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // 4. Action Buttons (Cancel + Save Changes - equal 1f size)
+                    // 4. Action Buttons (Cancel + Save Changes - equal 1f size with accessible 48dp touch targets)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Cancel Button
+                        val editCancelInteraction = remember { MutableInteractionSource() }
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .height(48.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable(
                                     indication = ripple(bounded = true),
-                                    interactionSource = null,
+                                    interactionSource = editCancelInteraction,
                                     onClick = onDismiss,
-                                ),
+                                )
+                                .semantics { role = Role.Button },
                             shape = RoundedCornerShape(14.dp),
                             color = Color.White,
                             border = BorderStroke(1.2.dp, Color(0xFFCBD5E1)),
@@ -1597,12 +1629,14 @@ private fun EditTaskDialog(
 
                         // Save Changes Button
                         val isEnabled = taskTitle.isNotBlank() && effectiveDuration > 0
+                        val saveInteraction = remember { MutableInteractionSource() }
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .height(48.dp)
                                 .shadow(
-                                    elevation = if (isEnabled) 4.dp else 0.dp,
+                                    elevation = if (isEnabled) 3.dp else 0.dp,
                                     shape = RoundedCornerShape(14.dp),
                                     ambientColor = Color(0x201B4E36),
                                     spotColor = Color(0x351B4E36),
@@ -1611,13 +1645,14 @@ private fun EditTaskDialog(
                                 .clickable(
                                     enabled = isEnabled,
                                     indication = ripple(bounded = true),
-                                    interactionSource = null,
+                                    interactionSource = saveInteraction,
                                     onClick = {
                                         if (isEnabled) {
                                             onSave(taskTitle.trim(), effectiveDuration)
                                         }
                                     },
-                                ),
+                                )
+                                .semantics { role = Role.Button },
                             shape = RoundedCornerShape(14.dp),
                             color = if (isEnabled) FocusForestGreenDeep else Color(0xFFDCE6DF),
                         ) {

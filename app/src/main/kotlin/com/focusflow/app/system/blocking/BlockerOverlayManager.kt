@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,6 +86,15 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.focusflow.app.R
 import com.focusflow.core.common.time.Clock
+import com.focusflow.core.designsystem.theme.FocusCardBorder
+import com.focusflow.core.designsystem.theme.FocusDarkText
+import com.focusflow.core.designsystem.theme.FocusDestructive
+import com.focusflow.core.designsystem.theme.FocusForestGreen
+import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
+import com.focusflow.core.designsystem.theme.FocusForestMintBorder
+import com.focusflow.core.designsystem.theme.FocusMutedText
+import com.focusflow.core.designsystem.theme.FocusScreenBackground
+import com.focusflow.core.designsystem.theme.OutfitFontFamily
 import com.focusflow.core.designsystem.theme.FocusFlowTheme
 import com.focusflow.core.domain.blocking.model.BlockReason
 import com.focusflow.core.domain.blocking.model.BlockingDecision
@@ -101,18 +111,18 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val OverlayBgColor = Color(0xFFF7F8F4)
+private val OverlayBgColor = FocusScreenBackground
 private val RayAccentColor = Color(0xFF8FA89B)
-private val BadgeRedColor = Color(0xFFE54343)
-private val BadgeShadowColor = Color(0x60E54343)
-private val HeadlineNameColor = Color(0xFF1B2B23)
-private val ForestGreenPrimary = Color(0xFF1E4D38)
-private val SubtitleTextColor = Color(0xFF4B6054)
-private val PillBorderColor = Color(0xFFE2ECE4)
+private val BadgeRedColor = FocusDestructive
+private val BadgeShadowColor = FocusDestructive.copy(alpha = 0.35f)
+private val HeadlineNameColor = FocusDarkText
+private val ForestGreenPrimary = FocusForestGreenDeep
+private val SubtitleTextColor = FocusMutedText
+private val PillBorderColor = FocusCardBorder
 private val NotNowButtonBg = Color(0xE8F7FAF6)
-private val NotNowBorderColor = Color(0xFFC4D7CC)
-private val NotNowTextColor = Color(0xFF2E453A)
-private val EmergencyPassColor = Color(0xFF5B7367)
+private val NotNowBorderColor = FocusForestMintBorder
+private val NotNowTextColor = FocusForestGreenDeep
+private val EmergencyPassColor = FocusMutedText
 private val GridFallbackColor = Color(0xFF8A9E93)
 
 @Singleton
@@ -806,8 +816,8 @@ private fun BlockerActionButtons(
         }
         TextButton(
             onClick = onEmergencyPass,
-            modifier = Modifier.height(36.dp),
-            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            shape = RoundedCornerShape(20.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -817,11 +827,12 @@ private fun BlockerActionButtons(
                     imageVector = Icons.Outlined.Schedule,
                     contentDescription = null,
                     tint = EmergencyPassColor,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "5-Min Emergency Pass · $passesText",
+                    fontFamily = OutfitFontFamily,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,

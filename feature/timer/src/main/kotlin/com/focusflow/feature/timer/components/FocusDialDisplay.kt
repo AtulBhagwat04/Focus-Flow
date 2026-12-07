@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focusflow.core.designsystem.component.FocusSproutIcon
+import com.focusflow.core.designsystem.theme.FocusCardBorder
 import com.focusflow.core.designsystem.theme.FocusDarkText
 import com.focusflow.core.designsystem.theme.FocusForestGreen
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
@@ -254,7 +255,7 @@ fun FocusDialDisplay(
 
             // 1. Background circular track (clean soft muted green/gray)
             drawArc(
-                color = Color(0xFFE2EBE5),
+                color = FocusCardBorder,
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -344,8 +345,8 @@ fun FocusDialDisplay(
                 text = displayDigits,
                 fontSize = 48.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif,
-                color = Color(0xFF14291E),
+                fontFamily = TimerFontFamily,
+                color = FocusDarkText,
                 letterSpacing = (-1).sp,
                 textAlign = TextAlign.Center,
             )

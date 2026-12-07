@@ -49,6 +49,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.focusflow.core.designsystem.component.FocusFlowAppBar
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.remember
+import com.focusflow.core.designsystem.theme.FocusCardBorder
+import com.focusflow.core.designsystem.theme.FocusDestructive
 import com.focusflow.core.designsystem.theme.FocusDarkText
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
 import com.focusflow.core.designsystem.theme.FocusForestMintBadge
@@ -154,7 +159,7 @@ private fun PermissionRow(
         color = Color.White,
         border = BorderStroke(
             1.dp,
-            if (isGranted) Color(0xFFE2EBE5) else Color(0xFFEDD5D5),
+            if (isGranted) FocusCardBorder else FocusDestructive.copy(alpha = 0.35f),
         ),
         shadowElevation = 1.dp,
     ) {
@@ -223,10 +228,11 @@ private fun PermissionRow(
             } else {
                 Surface(
                     modifier = Modifier
+                        .defaultMinSize(minWidth = 56.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(
                             indication = ripple(bounded = true),
-                            interactionSource = null,
+                            interactionSource = remember { MutableInteractionSource() },
                             onClick = onActionClicked,
                         )
                         .semantics {
@@ -237,14 +243,20 @@ private fun PermissionRow(
                     color = FocusForestGreenDeep,
                     border = BorderStroke(0.dp, Color.Transparent),
                 ) {
-                    Text(
-                        text = if (item.isCore) "Grant" else "Enable",
-                        fontFamily = OutfitFontFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (item.isCore) "Grant" else "Enable",
+                            fontFamily = OutfitFontFamily,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                    }
                 }
             }
         }

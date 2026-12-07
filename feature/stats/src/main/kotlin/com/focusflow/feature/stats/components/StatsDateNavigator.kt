@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,11 +59,11 @@ fun StatsDateNavigator(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(34.dp)
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = true, radius = 17.dp),
+                    indication = ripple(bounded = true, radius = 20.dp),
                     onClick = onPrevious,
                 )
                 .semantics {
@@ -70,12 +71,19 @@ fun StatsDateNavigator(
                     contentDescription = prevCd
                 },
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                contentDescription = null,
-                tint = FocusDarkText,
-                modifier = Modifier.size(20.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = null,
+                    tint = FocusDarkText,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
         // Formatted Date Label
@@ -91,13 +99,13 @@ fun StatsDateNavigator(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(34.dp)
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(CircleShape)
                 .then(
                     if (canNavigateNext) {
                         Modifier.clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(bounded = true, radius = 17.dp),
+                            indication = ripple(bounded = true, radius = 20.dp),
                             onClick = onNext,
                         )
                     } else {
@@ -109,12 +117,19 @@ fun StatsDateNavigator(
                     contentDescription = nextCd
                 },
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = if (canNavigateNext) FocusDarkText else Color(0xFFC0CEC6),
-                modifier = Modifier.size(20.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = if (canNavigateNext) FocusDarkText else Color(0xFFC0CEC6),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }

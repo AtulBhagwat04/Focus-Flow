@@ -3,6 +3,7 @@ package com.focusflow.feature.rooms
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +35,9 @@ import androidx.compose.material3.TextButton
 import com.focusflow.core.designsystem.component.FocusFlowActionButton
 import com.focusflow.core.designsystem.component.FocusFlowAppBar
 import com.focusflow.core.designsystem.component.FocusFlowChipBadge
+import com.focusflow.core.designsystem.component.FocusFlowEmptyState
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
+import com.focusflow.core.designsystem.theme.OutfitFontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -124,7 +127,14 @@ fun RoomsScreen(
                     Tab(
                         selected = uiState.selectedTab == index,
                         onClick = { viewModel.onTabSelected(index) },
-                        text = { Text(title) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        text = {
+                            Text(
+                                text = title,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = if (uiState.selectedTab == index) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        },
                     )
                 }
             }
@@ -135,24 +145,16 @@ fun RoomsScreen(
                 0 -> {
                     // Live Rooms Tab
                     if (uiState.publicRooms.isEmpty()) {
-                        Box(
+                        FocusFlowEmptyState(
+                            icon = Icons.Default.Add,
+                            title = "No open study rooms right now",
+                            description = "Host a quiet focus room and invite friends or study alongside other focused people.",
+                            actionLabel = "Host the first room",
+                            onActionClick = { showCreateRoomDialog = true },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "No open study rooms right now",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                TextButton(onClick = { showCreateRoomDialog = true }) {
-                                    Text("Host the first room")
-                                }
-                            }
-                        }
+                        )
                     } else {
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -257,17 +259,28 @@ fun RoomsScreen(
                         privatePasscodeInput = ""
                         viewModel.onJoinRoom(targetRoomId, code)
                     },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     enabled = privatePasscodeInput.isNotBlank(),
                 ) {
-                    Text("Join")
+                    Text(
+                        text = "Join",
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    joiningPrivateRoom = null
-                    privatePasscodeInput = ""
-                }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = {
+                        joiningPrivateRoom = null
+                        privatePasscodeInput = ""
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text(
+                        text = "Cancel",
+                        fontFamily = OutfitFontFamily,
+                    )
                 }
             },
         )

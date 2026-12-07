@@ -3,6 +3,7 @@ package com.focusflow.feature.timer.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.Icon
@@ -23,29 +23,34 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focusflow.core.designsystem.theme.FocusCardBorder
+import com.focusflow.core.designsystem.theme.FocusDarkText
 import com.focusflow.core.designsystem.theme.FocusForestGreen
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
+import com.focusflow.core.designsystem.theme.FocusForestMintBg
 import com.focusflow.core.designsystem.theme.FocusMutedText
+import com.focusflow.core.designsystem.theme.FocusSwitchTrackUnchecked
 import com.focusflow.core.designsystem.theme.OutfitFontFamily
 import com.focusflow.feature.timer.R
 
 /**
- * Compact, user-friendly Strict Focus Mode toggle card.
+ * Compact, user-friendly Strict Focus Mode / Block Apps card.
  *
  * Aligned directly below the primary timer action button.
- * Unwanted navigation elements removed for an uncluttered, focused experience.
+ * Tapping the card opens app selection, while the switch toggles Strict Mode.
  */
 @Composable
 fun BlockAppsCard(
@@ -69,22 +74,27 @@ fun BlockAppsCard(
         else -> stringResource(R.string.timer_strict_mode_subtitle_disabled)
     }
 
+    val isTappable = !isSessionActive && onNavigateToLimits != null
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(
-                enabled = !isSessionActive,
+                enabled = isTappable,
                 indication = ripple(bounded = true),
-                interactionSource = null,
-                onClick = { onToggle(!isEnabled) },
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = { onNavigateToLimits?.invoke() },
             )
-            .semantics { role = Role.Switch },
+            .semantics {
+                role = Role.Button
+                this.contentDescription = "$title, $subtitle"
+            },
         shape = RoundedCornerShape(16.dp),
         color = Color.White.copy(alpha = 0.94f),
         border = BorderStroke(
             1.dp,
-            if (isEnabled) Color(0xFFCCE3D5) else Color(0xFFE2EBE5),
+            FocusCardBorder,
         ),
         shadowElevation = 2.dp,
     ) {
@@ -97,20 +107,20 @@ fun BlockAppsCard(
             // Compact Icon Badge
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(36.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (isEnabled) Color(0xFFDCEFE3) else Color(0xFFF0F4F1)),
+                    .background(if (isEnabled) FocusForestMintBg else Color(0xFFF0F4F1)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = if (isEnabled) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
                     contentDescription = null,
                     tint = if (isEnabled) FocusForestGreenDeep else Color(0xFF5A7263),
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             // Title & Subtitle
             Column(
@@ -121,58 +131,24 @@ fun BlockAppsCard(
                     fontFamily = OutfitFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF14291E),
+                    color = FocusDarkText,
                 )
                 Text(
                     text = subtitle,
                     fontFamily = OutfitFontFamily,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Normal,
                     color = if (isEnabled) FocusForestGreen else FocusMutedText,
                 )
             }
 
-            if (!isEnabled && onNavigateToLimits != null) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFEAF4EE),
-                    border = BorderStroke(0.5.dp, Color(0xFFC7DEC2)),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(
-                            enabled = !isSessionActive,
-                            onClick = onNavigateToLimits,
-                        ),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.timer_strict_mode_choose_apps),
-                            fontFamily = OutfitFontFamily,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = FocusForestGreenDeep,
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Configure blocked apps",
-                            tint = FocusForestGreenDeep,
-                            modifier = Modifier.size(13.dp),
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-            }
+            Spacer(modifier = Modifier.width(8.dp))
 
             // Compact Switch Toggle
             Switch(
                 checked = isEnabled,
                 onCheckedChange = { if (!isSessionActive) onToggle(it) },
                 enabled = !isSessionActive,
-                modifier = Modifier.scale(0.85f),
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
                     checkedTrackColor = FocusForestGreenDeep,
@@ -180,7 +156,7 @@ fun BlockAppsCard(
                     disabledCheckedThumbColor = Color.White.copy(alpha = 0.9f),
                     disabledCheckedTrackColor = FocusForestGreenDeep.copy(alpha = 0.8f),
                     uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFD4E0D9),
+                    uncheckedTrackColor = FocusSwitchTrackUnchecked,
                     uncheckedBorderColor = Color.Transparent,
                 ),
             )

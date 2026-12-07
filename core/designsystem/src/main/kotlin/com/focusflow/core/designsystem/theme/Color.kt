@@ -61,3 +61,37 @@ val FocusCompletedMutedText  = Color(0xFF556E61)
 val FocusGaugeTrack          = Color(0xFF2B5643)
 val FocusGaugeArc            = Color(0xFF52B788)
 val FocusCircleRadioBorder   = Color(0xFFB5C9BD)
+
+// ─── Semantic & Functional Derived Shades ─────────────────────────────────────
+val FocusDivider             = Color(0xFFF0F4F1)
+val FocusSurfaceSelected     = Color(0xFFEAF5EE)
+val FocusSurfaceHover        = Color(0xFFF2F8F4)
+
+// Status & Progress (Success, Warning, Info, Destructive)
+val FocusSuccess             = Color(0xFF16A34A)
+val FocusSuccessContainer    = Color(0xFFD4F3E1)
+val FocusSuccessBorder       = Color(0xFFBAE6CD)
+val FocusSuccessOnContainer  = Color(0xFF14532D)
+
+val FocusWarning             = Color(0xFFD97706)
+val FocusWarningContainer    = Color(0xFFFEF3C7)
+val FocusWarningBorder       = Color(0xFFFDE68A)
+val FocusWarningOnContainer  = Color(0xFF92400E)
+
+val FocusInfo                = Color(0xFF2563EB)
+val FocusInfoContainer       = Color(0xFFEFF5FE)
+val FocusInfoBorder          = Color(0xFFDCEAFE)
+val FocusInfoOnContainer     = Color(0xFF1E40AF)
+
+val FocusDestructive         = Color(0xFFDC2626)
+val FocusDestructiveContainer= Color(0xFFFDF1F0)
+val FocusDestructiveBorder   = Color(0xFFFCDADA)
+val FocusDestructiveOnContainer = Color(0xFF991B1B)
+
+// Interactive Controls & Toggles
+val FocusSwitchTrackUnchecked = Color(0xFFDCE6DF)
+val FocusSwitchDisabledTrack  = Color(0xFFEFEFEF)
+val FocusSwitchDisabledThumb  = Color(0xFFCCCCCC)
+val FocusButtonBgSubtle       = Color(0xFFEBF2ED)
+val FocusButtonBorderSubtle   = Color(0xFFCCE3D5)
+val FocusShadowColor          = Color(0x121B4E36)

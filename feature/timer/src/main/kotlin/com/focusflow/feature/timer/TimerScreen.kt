@@ -13,6 +13,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -616,15 +618,17 @@ fun TimerScreenContent(
                 Text(
                     text = stringResource(R.string.timer_no_apps_dialog_title),
                     fontFamily = OutfitFontFamily,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF14291E),
+                    color = FocusDarkText,
                 )
             },
             text = {
                 Text(
                     text = stringResource(R.string.timer_no_apps_dialog_message),
                     fontFamily = OutfitFontFamily,
-                    fontSize = 13.5.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
                     color = FocusMutedText,
                 )
             },
@@ -632,33 +636,40 @@ fun TimerScreenContent(
                 Button(
                     onClick = {
                         showNoAppsSelectedDialog = false
-                        callbacks.onToggleBlockApps(true)
-                        callbacks.onStartClicked()
+                        onNavigateToLimits()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = FocusForestGreenDeep),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FocusForestGreenDeep,
+                        contentColor = Color.White,
+                    ),
                     shape = RoundedCornerShape(10.dp),
                 ) {
-                    Text(stringResource(R.string.timer_no_apps_dialog_strict))
+                    Text(
+                        text = stringResource(R.string.timer_no_apps_dialog_choose),
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    )
                 }
             },
             dismissButton = {
-                Row {
-                    TextButton(
-                        onClick = {
-                            showNoAppsSelectedDialog = false
-                            onNavigateToLimits()
-                        },
-                    ) {
-                        Text(stringResource(R.string.timer_no_apps_dialog_choose), color = FocusForestGreenDeep)
-                    }
-                    TextButton(
-                        onClick = {
-                            showNoAppsSelectedDialog = false
-                            callbacks.onStartClicked()
-                        },
-                    ) {
-                        Text(stringResource(R.string.timer_no_apps_dialog_skip), color = FocusMutedText)
-                    }
+                TextButton(
+                    onClick = {
+                        showNoAppsSelectedDialog = false
+                        callbacks.onStartClicked()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = FocusMutedText,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.timer_no_apps_dialog_skip),
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = FocusMutedText,
+                    )
                 }
             },
             containerColor = Color.White,
@@ -697,15 +708,21 @@ private fun PermissionWarningBanner(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val bannerInteraction = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(
                 indication = ripple(bounded = true),
-                interactionSource = null,
+                interactionSource = bannerInteraction,
                 onClick = onClick,
-            ),
+            )
+            .semantics {
+                role = Role.Button
+                contentDescription = "Permissions missing: tap to configure app blocking permissions"
+            },
         shape = RoundedCornerShape(14.dp),
         color = Color(0xFFFFF8E7),
         border = BorderStroke(1.dp, Color(0xFFF0DDAC)),
@@ -714,14 +731,14 @@ private fun PermissionWarningBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Outlined.Warning,
                 contentDescription = null,
                 tint = Color(0xFFB45309),
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(20.dp),
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -750,7 +767,7 @@ private fun PermissionWarningBanner(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }
@@ -876,6 +893,7 @@ private fun TimerActionButtons(
         when {
             !uiState.isActive -> {
                 // Wide Primary Pill: "▶ Start Focus"
+                val startInteraction = remember { MutableInteractionSource() }
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -889,7 +907,7 @@ private fun TimerActionButtons(
                         .clip(RoundedCornerShape(BUTTON_CORNER_RADIUS))
                         .clickable(
                             indication = ripple(bounded = true),
-                            interactionSource = null,
+                            interactionSource = startInteraction,
                             onClickLabel = stringResource(R.string.timer_start_focus),
                             onClick = callbacks.onStartClicked,
                         )
@@ -925,6 +943,7 @@ private fun TimerActionButtons(
 
             uiState.isRunning -> {
                 // Pause (Solid White Pill) and Finish (Solid Green Pill)
+                val pauseInteraction = remember { MutableInteractionSource() }
                 Surface(
                     modifier = Modifier
                         .weight(1f)
@@ -938,7 +957,7 @@ private fun TimerActionButtons(
                         .clip(RoundedCornerShape(BUTTON_CORNER_RADIUS))
                         .clickable(
                             indication = ripple(bounded = true),
-                            interactionSource = null,
+                            interactionSource = pauseInteraction,
                             onClick = {
                                 if (uiState.isStrictFocusModeEnabled) {
                                     Toast.makeText(
@@ -981,6 +1000,7 @@ private fun TimerActionButtons(
 
                 Spacer(modifier = Modifier.width(14.dp))
 
+                val finishInteraction = remember { MutableInteractionSource() }
                 Surface(
                     modifier = Modifier
                         .weight(1f)
@@ -994,7 +1014,7 @@ private fun TimerActionButtons(
                         .clip(RoundedCornerShape(BUTTON_CORNER_RADIUS))
                         .clickable(
                             indication = ripple(bounded = true),
-                            interactionSource = null,
+                            interactionSource = finishInteraction,
                             onClick = {
                                 if (uiState.isStrictFocusModeEnabled) {
                                     Toast.makeText(
@@ -1037,6 +1057,7 @@ private fun TimerActionButtons(
 
             uiState.isPaused -> {
                 // Resume (Solid Green Pill) and Finish (Solid White Pill)
+                val resumeInteraction = remember { MutableInteractionSource() }
                 Surface(
                     modifier = Modifier
                         .weight(1f)
@@ -1050,7 +1071,7 @@ private fun TimerActionButtons(
                         .clip(RoundedCornerShape(BUTTON_CORNER_RADIUS))
                         .clickable(
                             indication = ripple(bounded = true),
-                            interactionSource = null,
+                            interactionSource = resumeInteraction,
                             onClick = callbacks.onResumeClicked,
                         )
                         .semantics { role = Role.Button },
@@ -1081,6 +1102,7 @@ private fun TimerActionButtons(
 
                 Spacer(modifier = Modifier.width(14.dp))
 
+                val pausedFinishInteraction = remember { MutableInteractionSource() }
                 Surface(
                     modifier = Modifier
                         .weight(1f)
@@ -1094,7 +1116,7 @@ private fun TimerActionButtons(
                         .clip(RoundedCornerShape(BUTTON_CORNER_RADIUS))
                         .clickable(
                             indication = ripple(bounded = true),
-                            interactionSource = null,
+                            interactionSource = pausedFinishInteraction,
                             onClick = {
                                 if (uiState.isStrictFocusModeEnabled) {
                                     Toast.makeText(

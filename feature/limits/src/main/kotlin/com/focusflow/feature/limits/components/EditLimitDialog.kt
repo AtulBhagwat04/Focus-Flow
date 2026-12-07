@@ -3,6 +3,7 @@ package com.focusflow.feature.limits.components
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -31,7 +32,9 @@ import com.focusflow.core.designsystem.theme.FocusCardBorder
 import com.focusflow.core.designsystem.theme.FocusDarkText
 import com.focusflow.core.designsystem.theme.FocusError
 import com.focusflow.core.designsystem.theme.FocusForestGreen
+import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
 import com.focusflow.core.designsystem.theme.FocusMutedText
+import com.focusflow.core.designsystem.theme.OutfitFontFamily
 import com.focusflow.feature.limits.AppLimitUiItem
 
 private val DialogInputBg = Color(0xFFF9FBF9)
@@ -65,19 +68,31 @@ fun EditLimitDialog(
             )
         },
         confirmButton = {
+            val parsedMinutes = minutesText.toIntOrNull()
+            val isMinutesValid = minutesText.isEmpty() || (parsedMinutes != null && parsedMinutes in 1..1440)
+            val parsedLaunches = launchesText.toIntOrNull()
+            val isLaunchesValid = launchesText.isEmpty() || (parsedLaunches != null && parsedLaunches in 1..999)
+            val canSave = isMinutesValid && isLaunchesValid
+
             Button(
                 onClick = {
                     val minutes = minutesText.toIntOrNull()
                     val launches = launchesText.toIntOrNull()
                     onConfirm(minutes, launches)
                 },
+                enabled = canSave,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = FocusForestGreen,
+                    containerColor = FocusForestGreenDeep,
                     contentColor = Color.White,
                 ),
             ) {
-                Text("Save Limit", fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "Save Limit",
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         },
         dismissButton = {
@@ -85,17 +100,27 @@ fun EditLimitDialog(
                 if (item.dailyTimeLimitMinutes != null || item.dailyLaunchLimit != null) {
                     TextButton(
                         onClick = { onConfirm(null, null) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         colors = ButtonDefaults.textButtonColors(contentColor = FocusError),
                     ) {
-                        Text("Remove Limit")
+                        Text(
+                            text = "Remove Limit",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                 }
                 TextButton(
                     onClick = onDismiss,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = FocusMutedText),
                 ) {
-                    Text("Cancel")
+                    Text(
+                        text = "Cancel",
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
             }
         },

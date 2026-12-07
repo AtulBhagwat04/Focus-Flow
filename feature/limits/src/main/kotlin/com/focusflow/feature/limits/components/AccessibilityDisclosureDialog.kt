@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,7 @@ import com.focusflow.core.designsystem.theme.FocusForestGreen
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
 import com.focusflow.core.designsystem.theme.FocusForestMintBadge
 import com.focusflow.core.designsystem.theme.FocusMutedText
+import com.focusflow.core.designsystem.theme.OutfitFontFamily
 
 @Composable
 fun AccessibilityDisclosureDialog(
@@ -121,21 +123,31 @@ fun AccessibilityDisclosureDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = FocusForestGreen,
+                    containerColor = FocusForestGreenDeep,
                     contentColor = Color.White,
                 ),
             ) {
-                Text("Open Settings", fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "Open Settings",
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = FocusMutedText),
             ) {
-                Text("Not Now")
+                Text(
+                    text = "Not Now",
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         },
     )

@@ -25,7 +25,7 @@
     <string name="timer_selective_mode_title">Block Apps</string>
     <string name="timer_strict_mode_subtitle_active">Locked until finish</string>
     <string name="timer_strict_mode_subtitle_enabled">All apps blocked</string>
-    <string name="timer_strict_mode_subtitle_disabled">No apps selected</string>
+    <string name="timer_strict_mode_subtitle_disabled">Tap to select apps</string>
     <string name="timer_strict_mode_subtitle_disabled_count">%1$d apps selected</string>
     <string name="timer_strict_mode_choose_apps">Choose</string>
     <string name="timer_strict_mode_cannot_stop_toast">Cannot stop until timer finishes</string>
@@ -62,9 +62,9 @@
 
     <!-- No apps selected dialog -->
     <string name="timer_no_apps_dialog_title">No Apps Selected</string>
-    <string name="timer_no_apps_dialog_message">Choose which apps to block, or turn on Strict Mode to block all apps.</string>
+    <string name="timer_no_apps_dialog_message">You haven’t selected any apps to block. Select apps now, or start your focus session anyway.</string>
     <string name="timer_no_apps_dialog_strict">Block All Apps</string>
-    <string name="timer_no_apps_dialog_choose">Choose Apps</string>
+    <string name="timer_no_apps_dialog_choose">Select Apps</string>
     <string name="timer_no_apps_dialog_skip">Start Anyway</string>
 
     <!-- Legacy compat aliases -->

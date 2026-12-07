@@ -66,10 +66,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -529,9 +533,11 @@ private fun GoalSelectableCard(
     val badgeBg = if (isSelected) FocusForestMintBadge else Color(0xFFEFF3F1)
     val iconTint = if (isSelected) FocusForestGreenDeep else FocusInactiveIcon
 
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .shadow(
                 elevation = if (isSelected) 3.dp else 1.5.dp,
                 shape = RoundedCornerShape(18.dp),
@@ -540,12 +546,13 @@ private fun GoalSelectableCard(
             )
             .clip(RoundedCornerShape(18.dp))
             .clickable(
-                interactionSource = null,
+                interactionSource = interactionSource,
                 indication = ripple(bounded = true),
                 onClick = onSelect,
             )
             .semantics {
                 role = Role.RadioButton
+                this.selected = isSelected
                 this.contentDescription = goal.shortLabel
             },
         shape = RoundedCornerShape(18.dp),
@@ -726,9 +733,11 @@ private fun DistractionCheckboxCard(
         label = "distraction_border",
     )
 
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .shadow(
                 elevation = if (isChecked) 3.dp else 1.5.dp,
                 shape = RoundedCornerShape(16.dp),
@@ -737,7 +746,7 @@ private fun DistractionCheckboxCard(
             )
             .clip(RoundedCornerShape(16.dp))
             .clickable(
-                interactionSource = null,
+                interactionSource = interactionSource,
                 indication = ripple(bounded = true),
                 onClick = onToggle,
             )
@@ -946,6 +955,7 @@ private fun DailyTargetCard(
         label = "target_border",
     )
 
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .height(118.dp)
@@ -957,12 +967,13 @@ private fun DailyTargetCard(
             )
             .clip(RoundedCornerShape(20.dp))
             .clickable(
-                interactionSource = null,
+                interactionSource = interactionSource,
                 indication = ripple(bounded = true),
                 onClick = onClick,
             )
             .semantics {
                 role = Role.RadioButton
+                this.selected = isSelected
                 this.contentDescription = target.displayLabel
             },
         shape = RoundedCornerShape(20.dp),
