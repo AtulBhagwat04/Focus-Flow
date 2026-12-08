@@ -54,7 +54,7 @@ Goal: be able to change blocking, timer and sync code with confidence. The riski
 2. Force-stop app mid-session, reopen, confirm consistent state.
 3. Revoke each permission mid-session, confirm graceful degradation and health banner.
 4. Disable accessibility service, confirm core blocking continues.
-5. Enable Advanced Protection Mode (Android 16 or later), confirm explanation and fallback.
+5. Enable Advanced Protection Mode , confirm explanation and fallback.
 6. Open emergency dialer, system settings, launcher during a session, confirm never blocked.
 7. Split-screen and picture-in-picture with a blocked app.
 8. Secondary user and work profile.
