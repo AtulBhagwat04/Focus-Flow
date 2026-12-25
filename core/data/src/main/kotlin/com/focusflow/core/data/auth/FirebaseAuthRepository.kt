@@ -153,8 +153,9 @@ class FirebaseAuthRepository internal constructor(
             } else {
                 auth.signInWithCredential(credential).await()
             }
-            val firebaseUser = result.user
-                ?: throw IllegalStateException("User is null after Google sign-in")
+            val firebaseUser = checkNotNull(result.user) {
+                "User is null after Google sign-in"
+            }
             if (previousUid != null && previousUid != firebaseUser.uid) {
                 cleanupCoordinator.clearAccountScopedData(resetAllPreferences = false)
             }
@@ -204,8 +205,7 @@ class FirebaseAuthRepository internal constructor(
             return Result.failure(IllegalArgumentException("Display name cannot be blank"))
         }
         return runCatching {
-            val user = auth.currentUser
-                ?: throw IllegalStateException("No authenticated user")
+            val user = checkNotNull(auth.currentUser) { "No authenticated user" }
             val request = profileRequestFactory(cleanName)
             user.updateProfile(request).await()
             _currentUser.value = auth.currentUser?.toDomain()
@@ -258,8 +258,7 @@ class FirebaseAuthRepository internal constructor(
 
     override suspend fun deleteAccount(): Result<Unit> {
         return runCatching {
-            val user = auth.currentUser
-                ?: throw IllegalStateException("No current user to delete")
+            val user = checkNotNull(auth.currentUser) { "No current user to delete" }
             val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
             check(lastSignIn <= 0L || (clock.now() - lastSignIn) <= RECENT_AUTH_WINDOW_MS) {
                 "Please sign in again before deleting your account."

@@ -118,43 +118,32 @@ class FocusAccessibilityService : AccessibilityService() {
         val rootNode = rootInActiveWindow ?: return
 
         try {
-            var isFeedDetected = false
-            var detectedChannelName: String? = null
-
-            // 1. Shorts / Reels Detection using Remote Config identifiers
-            val targetViewIds = if (packageName == PKG_YOUTUBE) {
-                selectors.youtubeShortsViewIds
-            } else {
-                selectors.instagramReelsViewIds
-            }
-
-            for (viewId in targetViewIds) {
-                if (viewId.isBlank()) continue
-                val nodes = rootNode.findAccessibilityNodeInfosByViewId(viewId)
-                val matched = nodes.isNotEmpty()
-                nodes.forEach { @Suppress("DEPRECATION") it.recycle() }
-                if (matched) {
-                    isFeedDetected = true
-                    break
+            val isFeedDetectedByViewId = targetViewIds
+                .filter { it.isNotBlank() }
+                .any { viewId ->
+                    val nodes = rootNode.findAccessibilityNodeInfosByViewId(viewId)
+                    val matched = nodes.isNotEmpty()
+                    nodes.forEach { @Suppress("DEPRECATION") it.recycle() }
+                    matched
                 }
-            }
+
+            var isFeedDetected = isFeedDetectedByViewId
+            var detectedChannelName: String? = null
 
             // Secondary structural label fallback for feed tabs only (ephemeral, never stored/logged)
             if (!isFeedDetected) {
                 val desc = event.contentDescription?.toString()?.lowercase() ?: ""
                 val text = event.text.joinToString(separator = " ").lowercase()
-                if (desc.contains("shorts") || desc.contains("reels") || text.contains("shorts") || text.contains("reels")) {
-                    isFeedDetected = true
-                }
+                isFeedDetected = "shorts" in desc || "reels" in desc || "shorts" in text || "reels" in text
             }
 
             // 2. YouTube Study Mode: inspect video channel name transiently using Remote Config IDs
-            if (packageName == PKG_YOUTUBE &&
+            val shouldInspectChannel = packageName == PKG_YOUTUBE &&
+                !isFeedDetected &&
                 studyConfig.isEnabled &&
                 !studyConfig.isKillSwitchActive &&
-                !selectors.studyModeKillSwitchEnabled &&
-                !isFeedDetected
-            ) {
+                !selectors.studyModeKillSwitchEnabled
+            if (shouldInspectChannel) {
                 detectedChannelName = findYouTubeChannelName(rootNode, selectors.youtubeChannelViewIds)
             }
 

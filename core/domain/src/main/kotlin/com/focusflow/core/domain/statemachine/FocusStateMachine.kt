@@ -116,24 +116,25 @@ object FocusStateMachine {
         nowEpochMs: Long,
         nowElapsedMs: Long,
     ): FocusSession {
-        if (session.state != SessionState.RUNNING) return session
-        val previousElapsedAnchor = session.startedAtElapsedMs ?: return session.copy(
-            startedAtElapsedMs = nowElapsedMs,
-        )
-        if (nowElapsedMs >= previousElapsedAnchor) return session
-
-        val rawWallElapsed = (nowEpochMs - session.startedAtEpochMs - session.totalPausedDurationMs)
-            .coerceAtLeast(session.accumulatedElapsedBeforeCurrentRunMs)
-        val clampedElapsed = if (session.targetDurationMs > 0L && session.mode !is SessionMode.Stopwatch) {
-            rawWallElapsed.coerceAtMost(session.targetDurationMs)
-        } else {
-            rawWallElapsed
+        val previousElapsedAnchor = session.startedAtElapsedMs
+        return when {
+            session.state != SessionState.RUNNING -> session
+            previousElapsedAnchor == null -> session.copy(startedAtElapsedMs = nowElapsedMs)
+            nowElapsedMs >= previousElapsedAnchor -> session
+            else -> {
+                val rawWallElapsed = (nowEpochMs - session.startedAtEpochMs - session.totalPausedDurationMs)
+                    .coerceAtLeast(session.accumulatedElapsedBeforeCurrentRunMs)
+                val clampedElapsed = if (session.targetDurationMs > 0L && session.mode !is SessionMode.Stopwatch) {
+                    rawWallElapsed.coerceAtMost(session.targetDurationMs)
+                } else {
+                    rawWallElapsed
+                }
+                session.copy(
+                    startedAtElapsedMs = nowElapsedMs,
+                    accumulatedElapsedBeforeCurrentRunMs = clampedElapsed,
+                )
+            }
         }
-
-        return session.copy(
-            startedAtElapsedMs = nowElapsedMs,
-            accumulatedElapsedBeforeCurrentRunMs = clampedElapsed,
-        )
     }
 
     /**

@@ -1,4 +1,4 @@
-package com.focusflow.feature.home
+package com.focusflow.app.navigation
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertIsDisplayed
@@ -6,6 +6,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.focusflow.core.designsystem.theme.FocusFlowTheme
+import com.focusflow.feature.home.HomeScreenContent
+import com.focusflow.feature.home.HomeUiState
 import com.focusflow.feature.home.login.LoginScreenContent
 import com.focusflow.feature.home.login.LoginUiState
 import com.focusflow.feature.home.onboarding.OnboardingScreenContent

@@ -93,7 +93,11 @@ fun RoomsScreen(
                         contentDescription = stringResource(
                             if (uiState.isIncognito) R.string.rooms_cd_incognito_on else R.string.rooms_cd_incognito_off,
                         ),
-                        iconTint = if (uiState.isIncognito) MaterialTheme.colorScheme.error else FocusForestGreenDeep,
+                        iconTint = if (uiState.isIncognito) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            FocusForestGreenDeep
+                        },
                     )
                     FocusFlowChipBadge(
                         text = stringResource(R.string.rooms_action_host),

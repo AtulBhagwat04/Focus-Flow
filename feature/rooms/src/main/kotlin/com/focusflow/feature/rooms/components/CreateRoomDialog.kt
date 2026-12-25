@@ -35,7 +35,13 @@ import com.focusflow.feature.rooms.R
 @Composable
 fun CreateRoomDialog(
     onDismiss: () -> Unit,
-    onConfirm: (name: String, subjectTag: String, durationMinutes: Int, isPrivate: Boolean, accessCode: String?) -> Unit,
+    onConfirm: (
+        name: String,
+        subjectTag: String,
+        durationMinutes: Int,
+        isPrivate: Boolean,
+        accessCode: String?,
+    ) -> Unit,
 ) {
     var roomName by remember { mutableStateOf("") }
     var selectedTag by remember { mutableStateOf("Study") }

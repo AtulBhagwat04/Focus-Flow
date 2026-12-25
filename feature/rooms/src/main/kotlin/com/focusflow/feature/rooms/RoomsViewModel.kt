@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.focusflow.core.common.time.Clock
 import com.focusflow.core.domain.auth.repository.AuthRepository
 import com.focusflow.core.domain.social.model.FocusRoom
+import com.focusflow.core.domain.social.model.LeaderboardEntry
 import com.focusflow.core.domain.social.model.LeaderboardScope
 import com.focusflow.core.domain.social.model.PresenceState
 import com.focusflow.core.domain.social.model.RoomParticipant
@@ -77,7 +78,7 @@ class RoomsViewModel @Inject constructor(
             publicRooms = args[1] as? List<FocusRoom> ?: emptyList(),
             activeRoom = args[2] as? FocusRoom,
             activeRoomParticipants = args[3] as? List<RoomParticipant> ?: emptyList(),
-            leaderboardEntries = args[4] as? List<com.focusflow.core.domain.social.model.LeaderboardEntry> ?: emptyList(),
+            leaderboardEntries = args[4] as? List<LeaderboardEntry> ?: emptyList(),
             leaderboardScope = args[5] as? LeaderboardScope ?: LeaderboardScope.GLOBAL,
             friends = args[6] as? List<com.focusflow.core.domain.social.model.Friend> ?: emptyList(),
             isIncognito = args[7] as? Boolean ?: false,

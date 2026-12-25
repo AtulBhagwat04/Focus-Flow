@@ -299,10 +299,18 @@ fun TimerScreenContent(
                                             color = Color(0xFF14291E),
                                         )
                                         Text(
-                                            text = if (uiState.selectedSound != AmbientSound.NONE) uiState.selectedSound.displayName else "Off",
+                                            text = if (uiState.selectedSound != AmbientSound.NONE) {
+                                                uiState.selectedSound.displayName
+                                            } else {
+                                                "Off"
+                                            },
                                             fontFamily = OutfitFontFamily,
                                             fontSize = 11.5.sp,
-                                            color = if (uiState.selectedSound != AmbientSound.NONE) FocusForestGreen else FocusMutedText,
+                                            color = if (uiState.selectedSound != AmbientSound.NONE) {
+                                                FocusForestGreen
+                                            } else {
+                                                FocusMutedText
+                                            },
                                         )
                                     }
                                 },
@@ -337,7 +345,11 @@ fun TimerScreenContent(
                                             },
                                             fontFamily = OutfitFontFamily,
                                             fontSize = 11.5.sp,
-                                            color = if (uiState.isStrictFocusModeEnabled) FocusForestGreen else FocusMutedText,
+                                            color = if (uiState.isStrictFocusModeEnabled) {
+                                                FocusForestGreen
+                                            } else {
+                                                FocusMutedText
+                                            },
                                         )
                                     }
                                 },
@@ -474,7 +486,9 @@ fun TimerScreenContent(
                     formattedTime = uiState.formattedDisplayTime,
                     statusLabel = when {
                         uiState.isPaused -> stringResource(R.string.timer_session_paused)
-                        uiState.isRunning -> if (uiState.activeTask != null) uiState.activeTask.title else stringResource(R.string.timer_session_running)
+                        uiState.isRunning -> {
+                            uiState.activeTask?.title ?: stringResource(R.string.timer_session_running)
+                        }
                         uiState.activeTask != null -> uiState.activeTask.title
                         else -> stringResource(R.string.timer_session_label)
                     },
