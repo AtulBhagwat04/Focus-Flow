@@ -25,12 +25,16 @@ class OfflineAppLimitRepository @Inject constructor(
     }
 
     override suspend fun setLimit(limit: DailyAppLimit) {
+        val cleanPkg = limit.packageName.trim()
+        if (cleanPkg.isEmpty()) return
+        val safeTimeMs = limit.dailyTimeLimitMs?.let { it.coerceIn(60_000L, 24 * 3_600_000L) }
+        val safeLaunchLimit = limit.dailyLaunchLimit?.let { it.coerceIn(1, 500) }
         blockingDao.upsertLimit(
             AppLimitEntity(
-                packageName = limit.packageName,
-                dailyTimeLimitMs = limit.dailyTimeLimitMs,
-                dailyLaunchLimit = limit.dailyLaunchLimit,
-            )
+                packageName = cleanPkg,
+                dailyTimeLimitMs = safeTimeMs,
+                dailyLaunchLimit = safeLaunchLimit,
+            ),
         )
     }
 

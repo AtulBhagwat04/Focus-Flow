@@ -27,12 +27,14 @@ class OfflineBlockRuleRepository @Inject constructor(
     }
 
     override suspend fun setRule(rule: AppBlockRule) {
+        val cleanPkg = rule.packageName.trim()
+        if (cleanPkg.isEmpty()) return
         blockingDao.upsertRule(
             BlockRuleEntity(
-                packageName = rule.packageName,
+                packageName = cleanPkg,
                 blockDuringFocus = rule.blockDuringFocus,
                 isAlwaysBlocked = rule.isAlwaysBlocked,
-            )
+            ),
         )
     }
 
@@ -47,16 +49,18 @@ class OfflineBlockRuleRepository @Inject constructor(
     }
 
     override suspend fun upsertSchedule(schedule: BlockSchedule) {
+        val validDays = schedule.daysOfWeek.filter { it in 1..7 }.toSet()
+        val cleanPkgs = schedule.packageNames.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         blockingDao.upsertSchedule(
             BlockScheduleEntity(
                 id = schedule.id,
-                name = schedule.name,
-                daysOfWeekCsv = schedule.daysOfWeek.joinToString(","),
-                startMinuteOfDay = schedule.startMinuteOfDay,
-                endMinuteOfDay = schedule.endMinuteOfDay,
-                packageNamesCsv = schedule.packageNames.joinToString(","),
+                name = schedule.name.trim().take(80).ifBlank { "Focus Schedule" },
+                daysOfWeekCsv = validDays.joinToString(","),
+                startMinuteOfDay = schedule.startMinuteOfDay.coerceIn(0, 1439),
+                endMinuteOfDay = schedule.endMinuteOfDay.coerceIn(0, 1439),
+                packageNamesCsv = cleanPkgs.joinToString(","),
                 isEnabled = schedule.isEnabled,
-            )
+            ),
         )
     }
 

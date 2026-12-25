@@ -3,7 +3,6 @@ package com.focusflow.app.system.audio
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.media.AudioManager
 import com.focusflow.core.common.dispatcher.DispatcherProvider
 import com.focusflow.core.domain.model.AmbientSound
@@ -15,16 +14,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 class DefaultAmbientAudioPlayerTest {
 
     private class FakeSink : AudioOutputSink {
-        var playCalls = 0
-        var pauseCalls = 0
-        var releaseCalls = 0
-        var lastVolume = 1.0f
-        var samplesWritten = 0
+        val firstFrameWritten = CountDownLatch(1)
+        @Volatile var playCalls = 0
+        @Volatile var pauseCalls = 0
+        @Volatile var releaseCalls = 0
+        @Volatile var lastVolume = 1.0f
+        @Volatile var samplesWritten = 0
 
         override fun play() {
             playCalls++
@@ -40,6 +42,7 @@ class DefaultAmbientAudioPlayerTest {
 
         override fun writePcm16(samples: ShortArray, count: Int): Int {
             samplesWritten += count
+            firstFrameWritten.countDown()
             return count
         }
 
@@ -48,10 +51,10 @@ class DefaultAmbientAudioPlayerTest {
         }
     }
 
-    private val syncDispatchers = object : DispatcherProvider {
-        override val main: CoroutineDispatcher = Dispatchers.Unconfined
-        override val io: CoroutineDispatcher = Dispatchers.Unconfined
-        override val default: CoroutineDispatcher = Dispatchers.Unconfined
+    private val backgroundDispatchers = object : DispatcherProvider {
+        override val main: CoroutineDispatcher = Dispatchers.Default
+        override val io: CoroutineDispatcher = Dispatchers.IO
+        override val default: CoroutineDispatcher = Dispatchers.Default
         override val unconfined: CoroutineDispatcher = Dispatchers.Unconfined
     }
 
@@ -65,7 +68,7 @@ class DefaultAmbientAudioPlayerTest {
 
         val player = DefaultAmbientAudioPlayer(
             context = context,
-            dispatcherProvider = syncDispatchers,
+            dispatcherProvider = backgroundDispatchers,
             audioFocusRequester = { true },
             audioFocusAbandoner = { abandonedFocus = true },
             sinkFactory = { fakeSink },
@@ -77,9 +80,11 @@ class DefaultAmbientAudioPlayerTest {
         )
 
         player.play(AmbientSound.RAIN)
+        assertTrue(fakeSink.firstFrameWritten.await(2, TimeUnit.SECONDS))
         assertEquals(AmbientSound.RAIN, player.currentSound.value)
         assertTrue(player.isPlaying.value)
         assertEquals(1, fakeSink.playCalls)
+        assertTrue(fakeSink.samplesWritten > 0)
         assertTrue(registeredReceiver != null)
 
         // Headphone unplugged -> ACTION_AUDIO_BECOMING_NOISY pauses cleanly and unregisters receiver

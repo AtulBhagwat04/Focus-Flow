@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.PI
@@ -176,20 +177,9 @@ class DefaultAmbientAudioPlayer internal constructor(
         dispatcherProvider = dispatcherProvider,
         audioFocusRequester = { false },
         audioFocusAbandoner = {},
-        sinkFactory = { runCatching { AndroidAudioTrackSink(SAMPLE_RATE_HZ) }.getOrNull() },
-        noisyReceiverRegistrar = { receiver, filter ->
-            runCatching {
-                ContextCompat.registerReceiver(
-                    context,
-                    receiver,
-                    filter,
-                    ContextCompat.RECEIVER_EXPORTED,
-                )
-            }
-        },
-        noisyReceiverUnregistrar = { receiver ->
-            runCatching { context.unregisterReceiver(receiver) }
-        },
+        sinkFactory = DEFAULT_SINK_FACTORY,
+        noisyReceiverRegistrar = { receiver, filter -> registerNoisyReceiverCompat(context, receiver, filter) },
+        noisyReceiverUnregistrar = { receiver -> unregisterNoisyReceiverCompat(context, receiver) },
     ) {
         usePlatformAudioFocus = true
     }
@@ -312,6 +302,7 @@ class DefaultAmbientAudioPlayer internal constructor(
                 AmbientSoundSynthesizer.generateFrame(sound, buffer, dspState, rng)
                 val written = runCatching { activeSink.writePcm16(buffer, buffer.size) }.getOrDefault(-1)
                 if (written < 0) break
+                yield()
             }
         }
     }
@@ -382,5 +373,41 @@ class DefaultAmbientAudioPlayer internal constructor(
     companion object {
         private const val DUCKED_VOLUME = 0.2f
         private const val FULL_VOLUME = 1.0f
+
+        private val DEFAULT_SINK_FACTORY: () -> AudioOutputSink? = {
+            try {
+                AndroidAudioTrackSink(SAMPLE_RATE_HZ)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun registerNoisyReceiverCompat(
+            context: Context,
+            receiver: BroadcastReceiver,
+            filter: IntentFilter,
+        ) {
+            try {
+                ContextCompat.registerReceiver(
+                    context,
+                    receiver,
+                    filter,
+                    ContextCompat.RECEIVER_EXPORTED,
+                )
+            } catch (_: Exception) {
+                // Non-fatal in restricted/test hosts
+            }
+        }
+
+        private fun unregisterNoisyReceiverCompat(
+            context: Context,
+            receiver: BroadcastReceiver,
+        ) {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (_: Exception) {
+                // Already unregistered
+            }
+        }
     }
 }

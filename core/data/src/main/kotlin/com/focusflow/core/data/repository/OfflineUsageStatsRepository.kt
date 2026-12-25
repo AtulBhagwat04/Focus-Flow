@@ -1,5 +1,6 @@
 package com.focusflow.core.data.repository
 
+import com.focusflow.core.common.time.Clock
 import com.focusflow.core.data.local.dao.FocusSessionDao
 import com.focusflow.core.data.local.dao.UsageDao
 import com.focusflow.core.data.local.entity.AppUsageEntity
@@ -27,6 +28,7 @@ class OfflineUsageStatsRepository @Inject constructor(
     private val focusSessionDao: FocusSessionDao,
     private val usageReader: AndroidUsageStatsReader,
     private val appListRepository: AppListRepository,
+    private val clock: Clock,
 ) : UsageStatsRepository {
 
     override fun observeDailyUsage(epochDay: Long): Flow<DailyUsageStats> {
@@ -124,7 +126,7 @@ class OfflineUsageStatsRepository @Inject constructor(
             totalScreenTimeMs = raw.totalScreenTimeMs,
             totalFocusTimeMs = 0L,
             unlockCount = raw.unlockCount,
-            updatedAtEpochMs = System.currentTimeMillis(),
+            updatedAtEpochMs = clock.now(),
         )
         usageDao.insertDailyUsage(dailyEntity)
 

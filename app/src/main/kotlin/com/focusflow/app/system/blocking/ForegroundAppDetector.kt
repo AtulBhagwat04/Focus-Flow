@@ -8,35 +8,62 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.telecom.TelecomManager
 import android.util.Log
+import com.focusflow.core.common.dispatcher.DispatcherProvider
 import com.focusflow.core.common.time.Clock
+import com.focusflow.core.data.usage.AndroidUsageStatsReader
 import com.focusflow.core.domain.blocking.engine.BlockingRulesEngine
 import com.focusflow.core.domain.blocking.engine.BlockingSignals
+import com.focusflow.core.domain.blocking.model.AppBlockRule
+import com.focusflow.core.domain.blocking.model.BlockSchedule
 import com.focusflow.core.domain.blocking.model.BlockingDecision
+import com.focusflow.core.domain.blocking.model.DailyAppLimit
+import com.focusflow.core.domain.blocking.model.EmergencyPass
 import com.focusflow.core.domain.blocking.repository.AppLimitRepository
 import com.focusflow.core.domain.blocking.repository.BlockRuleRepository
 import com.focusflow.core.domain.blocking.repository.EmergencyPassRepository
+import com.focusflow.core.domain.model.FocusSession
 import com.focusflow.core.domain.model.SessionState
 import com.focusflow.core.domain.repository.FocusSessionRepository
 import com.focusflow.core.domain.repository.UserPreferencesRepository
 import com.focusflow.core.domain.usage.repository.AppListRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
+import java.time.LocalDateTime
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "ForegroundAppDetector"
 private const val DETECTOR_POLL_INTERVAL_MS = 800L
-private const val USAGE_LOOKBACK_WINDOW_MS = 300_000L // 5-minute lookback for active resumed activity
+private const val USAGE_LOOKBACK_WINDOW_MS = 300_000L
+private const val SYSTEM_PKG_CACHE_TTL_MS = 30_000L
+private const val USAGE_CACHE_TTL_MS = 5_000L
+private const val MINUTES_PER_HOUR = 60
+
+internal data class CachedBlockingPolicy(
+    val session: FocusSession? = null,
+    val rulesByPackage: Map<String, AppBlockRule> = emptyMap(),
+    val limitsByPackage: Map<String, DailyAppLimit> = emptyMap(),
+    val schedules: List<BlockSchedule> = emptyList(),
+    val emergencyPass: EmergencyPass = EmergencyPass(),
+    val userEssentials: Set<String> = emptySet(),
+    val isStrictFocusMode: Boolean = false,
+) {
+    val requiresMonitoring: Boolean
+        get() = session?.state == SessionState.RUNNING ||
+            rulesByPackage.values.any { it.isAlwaysBlocked || it.blockDuringFocus } ||
+            limitsByPackage.values.any { it.hasActiveLimits } ||
+            schedules.any { it.isEnabled }
+}
 
 @Singleton
 class ForegroundAppDetector @Inject constructor(
@@ -49,97 +76,175 @@ class ForegroundAppDetector @Inject constructor(
     private val emergencyPassRepository: EmergencyPassRepository,
     private val appListRepository: AppListRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val usageStatsReader: AndroidUsageStatsReader,
     private val clock: Clock,
+    private val dispatcherProvider: DispatcherProvider,
 ) {
 
     private val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-    private val scope = CoroutineScope(Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + dispatcherProvider.default)
+    private val monitorLock = Any()
+
+    private var policyCollectorJob: Job? = null
     private var detectionJob: Job? = null
+    private var policyMonitorStarted = false
 
-    fun startMonitoring() {
-        if (detectionJob != null) return
-        Log.d(TAG, "startMonitoring initiated")
+    @Volatile private var forceSessionMonitoring = false
+    @Volatile private var cachedPolicy = CachedBlockingPolicy()
+    @Volatile private var cachedLauncherPkg: String? = null
+    @Volatile private var cachedDialerPkg: String? = null
+    @Volatile private var lastSystemPkgRefreshMs = 0L
+    @Volatile private var cachedUsageMap: Map<String, Pair<Long, Int>> = emptyMap()
+    @Volatile private var lastUsageRefreshMs = 0L
+    @Volatile private var lastForegroundPackage: String? = null
 
-        detectionJob = scope.launch {
-            screenStateReceiver.isScreenInteractive.collect { isInteractive ->
-                if (isInteractive) {
-                    runDetectionLoop()
-                } else {
-                    overlayManager.hideOverlay()
+    private val basePolicyFlow = combine(
+        sessionRepository.currentSession,
+        blockRuleRepository.observeAllRules(),
+        appLimitRepository.observeAllLimits(),
+        blockRuleRepository.observeAllSchedules(),
+    ) { session, rules, limits, schedules ->
+        CachedBlockingPolicy(
+            session = session,
+            rulesByPackage = rules.associateBy { it.packageName },
+            limitsByPackage = limits.associateBy { it.packageName },
+            schedules = schedules,
+        )
+    }
+
+    private val reactivePolicyFlow = combine(
+        basePolicyFlow,
+        emergencyPassRepository.emergencyPass,
+        appListRepository.getUserEssentials(),
+        userPreferencesRepository.getStrictFocusModeEnabled(),
+    ) { base, pass, essentials, isStrict ->
+        base.copy(
+            emergencyPass = pass,
+            userEssentials = essentials,
+            isStrictFocusMode = isStrict,
+        )
+    }
+
+    /**
+     * Observes active session AND always-blocked / schedule / daily-limit policies continuously,
+     * keeping background monitoring running only when needed and display is unlocked.
+     */
+    fun observeAndMonitor() {
+        synchronized(monitorLock) {
+            if (policyMonitorStarted) return
+            policyMonitorStarted = true
+        }
+
+        policyCollectorJob = scope.launch {
+            launch {
+                reactivePolicyFlow.collect { policy ->
+                    cachedPolicy = policy
+                    reconcileMonitoringStateLocked()
+                }
+            }
+            launch {
+                screenStateReceiver.isScreenInteractive.distinctUntilChanged().collect {
+                    reconcileMonitoringStateLocked()
                 }
             }
         }
     }
 
+    fun startMonitoring() {
+        synchronized(monitorLock) {
+            forceSessionMonitoring = true
+            ensurePolicyCollectorStartedLocked()
+            reconcileMonitoringStateLocked()
+        }
+    }
+
     fun stopMonitoring() {
-        Log.d(TAG, "stopMonitoring initiated")
-        detectionJob?.cancel()
-        detectionJob = null
-        overlayManager.hideOverlay()
+        synchronized(monitorLock) {
+            forceSessionMonitoring = false
+            reconcileMonitoringStateLocked()
+        }
+    }
+
+    private fun ensurePolicyCollectorStartedLocked() {
+        if (!policyMonitorStarted) {
+            observeAndMonitor()
+        }
+    }
+
+    private fun reconcileMonitoringStateLocked() {
+        synchronized(monitorLock) {
+            val needMonitoring = forceSessionMonitoring || cachedPolicy.requiresMonitoring
+            val isUnlockedAndOn = screenStateReceiver.isScreenInteractive.value
+            if (needMonitoring && isUnlockedAndOn) {
+                if (detectionJob?.isActive != true) {
+                    detectionJob = scope.launch { runDetectionLoop() }
+                }
+            } else {
+                detectionJob?.cancel()
+                detectionJob = null
+                scope.launch { overlayManager.hideOverlay() }
+            }
+        }
     }
 
     private suspend fun CoroutineScope.runDetectionLoop() {
-        while (isActive && screenStateReceiver.isScreenInteractive.value) {
+        while (isActive && screenStateReceiver.isScreenUnlockedAndInteractive()) {
             try {
                 evaluateForegroundApp()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Error in evaluateForegroundApp loop", e)
+                Log.w(TAG, "Error in foreground evaluation loop", e)
             }
             delay(DETECTOR_POLL_INTERVAL_MS)
         }
+        overlayManager.hideOverlay()
     }
 
     private suspend fun evaluateForegroundApp() {
-        if (usageStatsManager == null) {
-            Log.w(TAG, "UsageStatsManager is null!")
-            return
-        }
+        if (usageStatsManager == null) return
 
         val nowMs = clock.now()
-        val zoneId = ZoneId.systemDefault()
-        val localDate = LocalDate.ofInstant(Instant.ofEpochMilli(nowMs), zoneId)
-        val localTime = LocalTime.ofInstant(Instant.ofEpochMilli(nowMs), zoneId)
-        val dayOfWeek = localDate.dayOfWeek.value // 1 = Monday .. 7 = Sunday
-        val minuteOfDay = localTime.hour * 60 + localTime.minute
-
+        val nowElapsedMs = clock.elapsedRealtime()
         val foregroundPackage = getForegroundPackage(nowMs) ?: return
         if (foregroundPackage == context.packageName) {
+            lastForegroundPackage = foregroundPackage
             overlayManager.hideOverlay()
             return
         }
 
-        val session = sessionRepository.currentSession.first()
-        val blockRule = blockRuleRepository.observeRuleForPackage(foregroundPackage).first()
-        val limit = appLimitRepository.observeLimitForPackage(foregroundPackage).first()
-        val allSchedules = blockRuleRepository.observeAllSchedules().first()
-        val emergencyPass = emergencyPassRepository.emergencyPass.first()
-        val essentials = appListRepository.getUserEssentials().first()
-        val isStrictFocusMode = userPreferencesRepository.getStrictFocusModeEnabled().first()
+        val packageSwitched = foregroundPackage != lastForegroundPackage
+        lastForegroundPackage = foregroundPackage
 
-        val isDefaultLauncher = isDefaultLauncher(foregroundPackage)
-        val isDefaultDialer = isDefaultDialer(foregroundPackage)
+        if (nowMs - lastSystemPkgRefreshMs >= SYSTEM_PKG_CACHE_TTL_MS || lastSystemPkgRefreshMs == 0L) {
+            cachedLauncherPkg = resolveDefaultLauncherPackage()
+            cachedDialerPkg = resolveDefaultDialerPackage()
+            lastSystemPkgRefreshMs = nowMs
+        }
 
-        val signals = BlockingSignals(
+        val policy = cachedPolicy
+        val hasLimitsConfigured = policy.limitsByPackage.containsKey(foregroundPackage)
+        if (hasLimitsConfigured && (packageSwitched || nowMs - lastUsageRefreshMs >= USAGE_CACHE_TTL_MS)) {
+            cachedUsageMap = usageStatsReader.readTodayPackageUsageMap(nowMs)
+            lastUsageRefreshMs = nowMs
+        }
+
+        val usageStats = cachedUsageMap[foregroundPackage]
+        val localDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), ZoneId.systemDefault())
+        val signals = buildSignalsForPackage(
             packageName = foregroundPackage,
-            nowEpochMs = nowMs,
-            dayOfWeek = dayOfWeek,
-            minuteOfDay = minuteOfDay,
-            sessionState = session?.state ?: SessionState.IDLE,
-            remainingSessionDurationMs = session?.remainingDurationMs(nowMs),
-            consumedDurationTodayMs = 0L,
-            launchCountToday = 0,
-            emergencyPass = emergencyPass,
-            isDefaultLauncher = isDefaultLauncher,
-            isDefaultDialer = isDefaultDialer,
-            userEssentials = essentials,
-            blockRule = blockRule,
-            dailyLimit = limit,
-            activeSchedules = allSchedules,
-            isStrictFocusMode = isStrictFocusMode,
+            nowMs = nowMs,
+            nowElapsedMs = nowElapsedMs,
+            dayOfWeek = localDateTime.dayOfWeek.value,
+            minuteOfDay = localDateTime.hour * MINUTES_PER_HOUR + localDateTime.minute,
+            policy = policy,
+            consumedDurationTodayMs = usageStats?.first ?: 0L,
+            launchCountToday = usageStats?.second ?: 0,
+            isDefaultLauncher = foregroundPackage == cachedLauncherPkg,
+            isDefaultDialer = foregroundPackage == cachedDialerPkg,
         )
 
         val decision = BlockingRulesEngine.evaluate(signals)
-
         when (decision) {
             is BlockingDecision.Block -> {
                 overlayManager.showOverlay(
@@ -155,22 +260,55 @@ class ForegroundAppDetector @Inject constructor(
         }
     }
 
-    private fun isDefaultLauncher(packageName: String): Boolean {
+    internal fun buildSignalsForPackage(
+        packageName: String,
+        nowMs: Long,
+        nowElapsedMs: Long,
+        dayOfWeek: Int,
+        minuteOfDay: Int,
+        policy: CachedBlockingPolicy,
+        consumedDurationTodayMs: Long,
+        launchCountToday: Int,
+        isDefaultLauncher: Boolean,
+        isDefaultDialer: Boolean,
+    ): BlockingSignals {
+        val session = policy.session
+        return BlockingSignals(
+            packageName = packageName,
+            nowEpochMs = nowMs,
+            dayOfWeek = dayOfWeek,
+            minuteOfDay = minuteOfDay,
+            sessionState = session?.state ?: SessionState.IDLE,
+            remainingSessionDurationMs = session?.remainingDurationMs(nowMs, nowElapsedMs),
+            consumedDurationTodayMs = consumedDurationTodayMs,
+            launchCountToday = launchCountToday,
+            emergencyPass = policy.emergencyPass,
+            isDefaultLauncher = isDefaultLauncher,
+            isDefaultDialer = isDefaultDialer,
+            userEssentials = policy.userEssentials,
+            blockRule = policy.rulesByPackage[packageName],
+            dailyLimit = policy.limitsByPackage[packageName],
+            activeSchedules = policy.schedules,
+            isStrictFocusMode = policy.isStrictFocusMode,
+        )
+    }
+
+    private fun resolveDefaultLauncherPackage(): String? {
         return try {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             val resolveInfo = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-            resolveInfo?.activityInfo?.packageName == packageName
+            resolveInfo?.activityInfo?.packageName
         } catch (_: Exception) {
-            false
+            null
         }
     }
 
-    private fun isDefaultDialer(packageName: String): Boolean {
+    private fun resolveDefaultDialerPackage(): String? {
         return try {
             val telecomManager = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
-            telecomManager?.defaultDialerPackage == packageName
+            telecomManager?.defaultDialerPackage
         } catch (_: Exception) {
-            false
+            null
         }
     }
 
@@ -192,11 +330,9 @@ class ForegroundAppDetector @Inject constructor(
                     } else {
                         event.eventType == 1 // MOVE_TO_FOREGROUND
                     }
-                    if (isResumed) {
-                        if (event.timeStamp >= lastResumedTime) {
-                            lastResumedTime = event.timeStamp
-                            lastResumedPackage = event.packageName
-                        }
+                    if (isResumed && event.timeStamp >= lastResumedTime) {
+                        lastResumedTime = event.timeStamp
+                        lastResumedPackage = event.packageName
                     }
                 }
 
@@ -205,7 +341,7 @@ class ForegroundAppDetector @Inject constructor(
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to query usage events", e)
+            Log.w(TAG, "Failed to query usage events", e)
         }
 
         return null

@@ -104,7 +104,10 @@ import com.focusflow.core.domain.repository.FocusSessionRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -125,6 +128,12 @@ private val NotNowTextColor = FocusForestGreenDeep
 private val EmergencyPassColor = FocusMutedText
 private val GridFallbackColor = Color(0xFF8A9E93)
 
+private data class ActiveOverlayState(
+    val packageName: String,
+    val decision: BlockingDecision.Block,
+    val onEmergencyPass: suspend () -> Unit,
+)
+
 @Singleton
 class BlockerOverlayManager @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -136,6 +145,7 @@ class BlockerOverlayManager @Inject constructor(
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
     private var overlayView: ComposeView? = null
     private var isShowing = false
+    private val activeOverlayState = MutableStateFlow<ActiveOverlayState?>(null)
 
     private var currentLifecycleOwner: OverlayLifecycleOwner? = null
 
@@ -144,15 +154,25 @@ class BlockerOverlayManager @Inject constructor(
         decision: BlockingDecision.Block,
         onEmergencyPass: suspend () -> Unit,
     ) = withContext(Dispatchers.Main) {
-        if (isShowing) return@withContext
+        val nextState = ActiveOverlayState(packageName, decision, onEmergencyPass)
+        if (isShowing && overlayView != null) {
+            if (activeOverlayState.value?.packageName != packageName ||
+                activeOverlayState.value?.decision != decision
+            ) {
+                activeOverlayState.value = nextState
+            }
+            return@withContext
+        }
         if (!Settings.canDrawOverlays(context)) {
-            Log.w("BlockerOverlayManager", "Cannot show overlay: Settings.canDrawOverlays is false! User must grant overlay permission.")
+            Log.w("BlockerOverlayManager", "Cannot show overlay: overlay permission is not granted.")
             return@withContext
         }
         if (windowManager == null) {
-            Log.w("BlockerOverlayManager", "Cannot show overlay: WindowManager is null!")
+            Log.w("BlockerOverlayManager", "Cannot show overlay: WindowManager is unavailable.")
             return@withContext
         }
+
+        activeOverlayState.value = nextState
 
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -185,21 +205,25 @@ class BlockerOverlayManager @Inject constructor(
             setViewTreeSavedStateRegistryOwner(dummyLifecycleOwner)
             setContent {
                 FocusFlowTheme {
+                    val overlayState by activeOverlayState.collectAsState()
+                    val active = overlayState ?: return@FocusFlowTheme
                     val currentSession by sessionRepository.currentSession.collectAsState(initial = null)
                     val emergencyPass by emergencyPassRepository.emergencyPass.collectAsState(
                         initial = EmergencyPass(),
                     )
 
                     var currentEpochMs by remember { mutableLongStateOf(clock.now()) }
-                    LaunchedEffect(Unit) {
+                    var currentElapsedMs by remember { mutableLongStateOf(clock.elapsedRealtime()) }
+                    LaunchedEffect(active.packageName, active.decision.reason) {
                         while (true) {
-                            delay(1000L)
                             currentEpochMs = clock.now()
+                            currentElapsedMs = clock.elapsedRealtime()
+                            delay(1000L)
                         }
                     }
 
-                    val remainingSessionDurationMs = remember(currentSession, currentEpochMs) {
-                        currentSession?.remainingDurationMs(currentEpochMs)
+                    val remainingSessionDurationMs = remember(currentSession, currentEpochMs, currentElapsedMs) {
+                        currentSession?.remainingDurationMs(currentEpochMs, currentElapsedMs)
                     }
 
                     val remainingEmergencyPasses = remember(emergencyPass) {
@@ -207,8 +231,8 @@ class BlockerOverlayManager @Inject constructor(
                     }
 
                     BlockerOverlayContent(
-                        packageName = packageName,
-                        decision = decision,
+                        packageName = active.packageName,
+                        decision = active.decision,
                         remainingSessionDurationMs = remainingSessionDurationMs,
                         remainingEmergencyPasses = remainingEmergencyPasses,
                         onBackToFocus = {
@@ -237,7 +261,7 @@ class BlockerOverlayManager @Inject constructor(
                             hideOverlay()
                         },
                         onEmergencyPass = {
-                            dummyLifecycleOwner.performPass(onEmergencyPass)
+                            dummyLifecycleOwner.performPass(active.onEmergencyPass)
                             hideOverlay()
                         },
                     )
@@ -259,11 +283,11 @@ class BlockerOverlayManager @Inject constructor(
     }
 
     fun hideOverlay() {
+        activeOverlayState.value = null
         if (!isShowing || overlayView == null || windowManager == null) return
         try {
             windowManager.removeView(overlayView)
         } catch (_: Exception) {
-
             // Degrades safely
         } finally {
             currentLifecycleOwner?.destroy()
@@ -281,6 +305,8 @@ class BlockerOverlayManager @Inject constructor(
         private val lifecycleRegistry = androidx.lifecycle.LifecycleRegistry(this)
         private val savedStateRegistryController = SavedStateRegistryController.create(this)
         private val store = ViewModelStore()
+        private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private var passLaunched = false
 
         override val lifecycle: Lifecycle get() = lifecycleRegistry
         override val viewModelStore: ViewModelStore get() = store
@@ -295,6 +321,7 @@ class BlockerOverlayManager @Inject constructor(
         }
 
         fun destroy() {
+            lifecycleScope.cancel()
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
@@ -302,7 +329,9 @@ class BlockerOverlayManager @Inject constructor(
         }
 
         fun performPass(action: suspend () -> Unit) {
-            CoroutineScope(Dispatchers.IO).launch {
+            if (passLaunched) return
+            passLaunched = true
+            lifecycleScope.launch {
                 action()
             }
         }

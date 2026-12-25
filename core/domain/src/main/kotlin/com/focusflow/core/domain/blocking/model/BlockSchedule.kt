@@ -1,5 +1,9 @@
 package com.focusflow.core.domain.blocking.model
 
+private const val FIRST_DAY_OF_WEEK = 1
+private const val LAST_DAY_OF_WEEK = 7
+private const val MAX_MINUTE_OF_DAY = 1439
+
 /**
  * Time schedule defining recurring intervals when target apps are restricted.
  *
@@ -22,16 +26,25 @@ data class BlockSchedule(
 ) {
     /**
      * Checks if this schedule is currently active for the given day of week and minute.
+     * For intervals crossing midnight (start > end), post-midnight minutes [0, end) belong to the
+     * schedule that started on the previous calendar day.
      */
     fun isActiveAt(dayOfWeek: Int, minuteOfDay: Int): Boolean {
-        if (!isEnabled || !daysOfWeek.contains(dayOfWeek)) return false
+        if (!isEnabled) return false
+        if (dayOfWeek !in FIRST_DAY_OF_WEEK..LAST_DAY_OF_WEEK) return false
+        if (minuteOfDay !in 0..MAX_MINUTE_OF_DAY) return false
+        if (startMinuteOfDay !in 0..MAX_MINUTE_OF_DAY || endMinuteOfDay !in 0..MAX_MINUTE_OF_DAY) return false
 
-        return if (startMinuteOfDay <= endMinuteOfDay) {
-            // Same day interval (e.g. 09:00 to 17:00)
-            minuteOfDay in startMinuteOfDay until endMinuteOfDay
-        } else {
-            // Crosses midnight (e.g. 22:00 to 07:00)
-            minuteOfDay >= startMinuteOfDay || minuteOfDay < endMinuteOfDay
+        return when {
+            startMinuteOfDay == endMinuteOfDay -> false
+            startMinuteOfDay < endMinuteOfDay -> {
+                daysOfWeek.contains(dayOfWeek) && minuteOfDay in startMinuteOfDay until endMinuteOfDay
+            }
+            else -> {
+                val previousDay = if (dayOfWeek == FIRST_DAY_OF_WEEK) LAST_DAY_OF_WEEK else dayOfWeek - 1
+                (daysOfWeek.contains(dayOfWeek) && minuteOfDay >= startMinuteOfDay) ||
+                    (daysOfWeek.contains(previousDay) && minuteOfDay < endMinuteOfDay)
+            }
         }
     }
 }

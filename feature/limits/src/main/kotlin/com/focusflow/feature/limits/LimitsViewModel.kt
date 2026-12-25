@@ -148,13 +148,15 @@ class LimitsViewModel @Inject constructor(
 
     fun onSetDailyLimit(packageName: String, minutes: Int?, launchLimit: Int?) {
         viewModelScope.launch {
-            val millis = minutes?.let { it * MILLIS_PER_MINUTE }
+            val safeMinutes = minutes?.coerceIn(1, 1440)
+            val safeLaunch = launchLimit?.coerceIn(1, 500)
+            val millis = safeMinutes?.let { it * MILLIS_PER_MINUTE }
             appLimitRepository.setLimit(
                 DailyAppLimit(
                     packageName = packageName,
                     dailyTimeLimitMs = millis,
-                    dailyLaunchLimit = launchLimit,
-                )
+                    dailyLaunchLimit = safeLaunch,
+                ),
             )
         }
     }
