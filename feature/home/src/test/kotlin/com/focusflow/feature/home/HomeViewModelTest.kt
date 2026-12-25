@@ -136,6 +136,7 @@ class HomeViewModelTest {
         override suspend fun signInAnonymously(): Result<UserAccount> = Result.success(UserAccount("uid"))
         override suspend fun signInWithGoogle(idToken: String): Result<UserAccount> = Result.success(UserAccount("uid"))
         override suspend fun linkGoogleAccount(idToken: String): Result<UserAccount> = Result.success(UserAccount("uid"))
+        override suspend fun updateDisplayName(displayName: String): Result<Unit> = Result.success(Unit)
         override suspend fun signOut(): Result<Unit> = Result.success(Unit)
         override suspend fun deleteAccount(): Result<Unit> = Result.success(Unit)
     }

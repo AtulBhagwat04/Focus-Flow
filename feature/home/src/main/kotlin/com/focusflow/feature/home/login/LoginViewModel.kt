@@ -36,6 +36,15 @@ class LoginViewModel @Inject constructor(
     }
 
     fun onGoogleIdTokenReceived(idToken: String) {
+        if (idToken.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    isGoogleLoading = false,
+                    errorMessage = "Received an empty Google sign-in token.",
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isGoogleLoading = true, errorMessage = null) }
             val result = authRepository.signInWithGoogle(idToken)

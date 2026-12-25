@@ -41,13 +41,37 @@ class ProfileViewModelTest {
         val userFlow = MutableStateFlow<UserAccount?>(UserAccount(uid = "test-uid", displayName = "Test User"))
         val profileFlow = MutableStateFlow<UserProfile?>(UserProfile(uid = "test-uid", currentStreakDays = 4, xp = 250L))
 
+        var anonymousSignInCount = 0
+        var signOutCount = 0
+        var deleteAccountCount = 0
+        var lastUpdatedDisplayName: String? = null
+        var updateDisplayNameResult: Result<Unit> = Result.success(Unit)
+
         override val currentUser: StateFlow<UserAccount?> = userFlow
         override val userProfile: Flow<UserProfile?> = profileFlow
-        override suspend fun signInAnonymously(): Result<UserAccount> = Result.success(UserAccount("anon"))
+        override suspend fun signInAnonymously(): Result<UserAccount> {
+            anonymousSignInCount++
+            return Result.success(UserAccount("anon"))
+        }
         override suspend fun signInWithGoogle(idToken: String): Result<UserAccount> = Result.success(UserAccount("google"))
         override suspend fun linkGoogleAccount(idToken: String): Result<UserAccount> = Result.success(UserAccount("link"))
-        override suspend fun signOut(): Result<Unit> = Result.success(Unit)
-        override suspend fun deleteAccount(): Result<Unit> = Result.success(Unit)
+        override suspend fun updateDisplayName(displayName: String): Result<Unit> {
+            lastUpdatedDisplayName = displayName
+            userFlow.value = userFlow.value?.copy(displayName = displayName)
+            return updateDisplayNameResult
+        }
+        override suspend fun signOut(): Result<Unit> {
+            signOutCount++
+            userFlow.value = null
+            profileFlow.value = null
+            return Result.success(Unit)
+        }
+        override suspend fun deleteAccount(): Result<Unit> {
+            deleteAccountCount++
+            userFlow.value = null
+            profileFlow.value = null
+            return Result.success(Unit)
+        }
     }
 
     private class FakeSyncRepository : SyncRepository {
@@ -215,5 +239,36 @@ class ProfileViewModelTest {
     fun selectAppearance_updatesPreferencesRepository() = runTest {
         viewModel.onSelectAppearance("Botanical")
         assertEquals("Botanical", prefsRepo.appearanceFlow.value)
+    }
+
+    @Test
+    fun init_and_signOut_doNotCreateAnonymousSession() = runTest {
+        assertEquals(0, authRepo.anonymousSignInCount)
+
+        viewModel.onSignOutClicked()
+        val stateAfterSignOut = viewModel.uiState.first { it.account == null }
+
+        assertEquals(1, authRepo.signOutCount)
+        assertEquals(0, authRepo.anonymousSignInCount)
+        assertEquals(null, stateAfterSignOut.account)
+    }
+
+    @Test
+    fun deleteAccount_doesNotCreateAnonymousSession() = runTest {
+        viewModel.onDeleteAccountClicked()
+        val stateAfterDelete = viewModel.uiState.first { it.account == null }
+
+        assertEquals(1, authRepo.deleteAccountCount)
+        assertEquals(0, authRepo.anonymousSignInCount)
+        assertEquals(null, stateAfterDelete.account)
+    }
+
+    @Test
+    fun updateDisplayName_validatesBlank_andPersistsViaAuthRepository() = runTest {
+        viewModel.onUpdateDisplayName("   ")
+        assertEquals(null, authRepo.lastUpdatedDisplayName)
+
+        viewModel.onUpdateDisplayName("  Priya Sharma  ")
+        assertEquals("Priya Sharma", authRepo.lastUpdatedDisplayName)
     }
 }

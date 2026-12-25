@@ -53,4 +53,29 @@ interface UserPreferencesRepository {
      * Updates the active appearance theme name.
      */
     suspend fun setAppearanceTheme(theme: String)
+
+    /**
+     * Returns the UID of the last authenticated user whose local data is stored on this device.
+     */
+    suspend fun getLastSignedInUid(): String? = null
+
+    /**
+     * Persists the UID of the currently active authenticated user (or null when signed out).
+     */
+    suspend fun setLastSignedInUid(uid: String?) {}
+
+    /**
+     * Clears account-scoped preferences during sign-out or account deletion.
+     */
+    suspend fun clearAccountScopedPreferences(resetAll: Boolean = false) {}
+
+    /**
+     * Observes the timestamp when the user acknowledged the prominent Accessibility disclosure (0L if never).
+     */
+    fun getAccessibilityDisclosureAcceptedAtEpochMs(): Flow<Long> = kotlinx.coroutines.flow.flowOf(0L)
+
+    /**
+     * Records the timestamp when the user confirmed the prominent Accessibility disclosure dialog.
+     */
+    suspend fun setAccessibilityDisclosureAcceptedAtEpochMs(epochMs: Long) {}
 }

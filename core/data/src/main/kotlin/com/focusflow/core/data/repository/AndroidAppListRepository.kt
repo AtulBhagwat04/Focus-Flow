@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import com.focusflow.core.common.dispatcher.DispatcherProvider
+import com.focusflow.core.common.time.Clock
 import com.focusflow.core.data.local.dao.UsageDao
 import com.focusflow.core.data.local.entity.UserEssentialAppEntity
 import com.focusflow.core.domain.safelist.SafeListPolicy
@@ -12,7 +14,7 @@ import com.focusflow.core.domain.usage.model.InstalledApp
 import com.focusflow.core.domain.usage.repository.AppListRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -24,28 +26,29 @@ import javax.inject.Singleton
 
 /**
  * Android implementation of [AppListRepository].
- * Resolves launchable packages safely on [Dispatchers.IO] and syncs user-essential overrides with Room.
+ * Resolves launchable packages safely on background IO dispatcher and syncs user-essential overrides with Room.
  */
 @Singleton
 class AndroidAppListRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val usageDao: UsageDao,
+    private val clock: Clock,
+    private val dispatcherProvider: DispatcherProvider,
 ) : AppListRepository {
 
     private val packageManager: PackageManager = context.packageManager
     private val prefs = context.getSharedPreferences("focusflow_installed_apps_cache", Context.MODE_PRIVATE)
+    private val warmupScope = CoroutineScope(SupervisorJob() + dispatcherProvider.io)
 
     @Volatile
     private var cachedRawApps: List<Pair<String, String>>? = null
 
     init {
-        // Fast synchronous load of cached apps on initialization
         val fromDisk = loadCachedPackages()
         if (fromDisk.isNotEmpty()) {
             cachedRawApps = fromDisk
         }
-        // Warm up / refresh in background immediately on repo creation
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+        warmupScope.launch {
             val list = queryInstalledPackages()
             if (list.isNotEmpty() && list != cachedRawApps) {
                 cachedRawApps = list
@@ -133,10 +136,11 @@ class AndroidAppListRepository @Inject constructor(
                 emit(freshlyQueried)
             }
         }
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(dispatcherProvider.io)
 
-    override fun getInstalledApps(): Flow<List<InstalledApp>> =
-        combine(rawInstalledAppsFlow(), getUserEssentials()) { rawApps, essentials ->
+    override fun getInstalledApps(): Flow<List<InstalledApp>> {
+        val ownPackages = SafeListPolicy.OWN_PACKAGE_NAMES + context.packageName
+        return combine(rawInstalledAppsFlow(), getUserEssentials()) { rawApps, essentials ->
             rawApps
                 .distinctBy { it.first }
                 .map { (packageName, label) ->
@@ -144,6 +148,7 @@ class AndroidAppListRepository @Inject constructor(
                     val isSafe = SafeListPolicy.isSafeListed(
                         packageName = packageName,
                         userEssentials = essentials,
+                        ownPackageNames = ownPackages,
                     )
                     InstalledApp(
                         packageName = packageName,
@@ -155,7 +160,8 @@ class AndroidAppListRepository @Inject constructor(
                 }
                 .distinctBy { it.packageName }
                 .sortedBy { it.label.lowercase() }
-        }.flowOn(Dispatchers.IO)
+        }.flowOn(dispatcherProvider.io)
+    }
 
     override fun getUserEssentials(): Flow<Set<String>> {
         return usageDao.observeUserEssentials().map { list ->
@@ -168,8 +174,8 @@ class AndroidAppListRepository @Inject constructor(
             usageDao.insertUserEssential(
                 UserEssentialAppEntity(
                     packageName = packageName,
-                    addedAtEpochMs = System.currentTimeMillis(),
-                )
+                    addedAtEpochMs = clock.now(),
+                ),
             )
         } else {
             usageDao.deleteUserEssential(packageName)

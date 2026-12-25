@@ -26,3 +26,15 @@ inline fun <T> Result<T>.onLoading(action: () -> Unit): Result<T> {
 }
 
 fun <T> Result<T>.getOrNull(): T? = if (this is Result.Success) data else null
+
+/**
+ * Executes [block] returning Kotlin [kotlin.Result], always rethrowing [kotlinx.coroutines.CancellationException]
+ * so structured coroutine cancellation is never swallowed.
+ */
+inline fun <T> runSuspendCatching(block: () -> T): kotlin.Result<T> = try {
+    kotlin.Result.success(block())
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (e: Exception) {
+    kotlin.Result.failure(e)
+}

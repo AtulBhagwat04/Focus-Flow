@@ -9,14 +9,19 @@ package com.focusflow.core.domain.safelist
  */
 object SafeListPolicy {
 
-    /** FocusFlow app package prefix. */
-    const val OWN_PACKAGE_NAME: String = "com.focusflow"
+    /** Production application ID of FocusFlow. */
+    const val OWN_PACKAGE_NAME: String = "com.focusflow.app"
+
+    /** Exact own application IDs (release and debug variants). Prefix matching is intentionally disallowed. */
+    val OWN_PACKAGE_NAMES: Set<String> = setOf(
+        OWN_PACKAGE_NAME,
+        "com.focusflow.app.debug",
+    )
 
     /**
      * Well-known critical system package names that are unconditionally safe.
      */
     val CRITICAL_SYSTEM_PACKAGES: Set<String> = setOf(
-        OWN_PACKAGE_NAME,
         "com.android.settings",
         "com.google.android.settings",
         "com.android.systemui",
@@ -36,6 +41,7 @@ object SafeListPolicy {
      * @param isDefaultLauncher True if this package is the user's active home launcher.
      * @param isDefaultDialer True if this package is the active telephony dialer.
      * @param userEssentials Set of package names user-designated as essential.
+     * @param ownPackageNames Exact set of this app's package IDs.
      * @return True if the package can NEVER be blocked.
      */
     fun isSafeListed(
@@ -43,13 +49,15 @@ object SafeListPolicy {
         isDefaultLauncher: Boolean = false,
         isDefaultDialer: Boolean = false,
         userEssentials: Set<String> = emptySet(),
+        ownPackageNames: Set<String> = OWN_PACKAGE_NAMES,
     ): Boolean {
-        if (packageName.isBlank()) return true
-        if (packageName.startsWith(OWN_PACKAGE_NAME)) return true
-        if (CRITICAL_SYSTEM_PACKAGES.contains(packageName)) return true
+        val normalized = packageName.trim()
+        if (normalized.isEmpty()) return true
+        if (ownPackageNames.contains(normalized)) return true
+        if (CRITICAL_SYSTEM_PACKAGES.contains(normalized)) return true
         if (isDefaultLauncher) return true
         if (isDefaultDialer) return true
-        if (userEssentials.contains(packageName)) return true
+        if (userEssentials.contains(normalized)) return true
         return false
     }
 
@@ -61,10 +69,12 @@ object SafeListPolicy {
         isDefaultLauncher: Boolean = false,
         isDefaultDialer: Boolean = false,
         userEssentials: Set<String> = emptySet(),
+        ownPackageNames: Set<String> = OWN_PACKAGE_NAMES,
     ): Boolean = !isSafeListed(
         packageName = packageName,
         isDefaultLauncher = isDefaultLauncher,
         isDefaultDialer = isDefaultDialer,
         userEssentials = userEssentials,
+        ownPackageNames = ownPackageNames,
     )
 }

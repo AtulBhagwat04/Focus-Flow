@@ -7,29 +7,40 @@ import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.focusflow.app.system.blocking.BlockerOverlayManager
+import com.focusflow.core.common.time.Clock
 import com.focusflow.core.domain.blocking.engine.BlockingRulesEngine
 import com.focusflow.core.domain.blocking.engine.BlockingSignals
 import com.focusflow.core.domain.blocking.model.AdvancedBlockingConfig
+import com.focusflow.core.domain.blocking.model.AppBlockRule
 import com.focusflow.core.domain.blocking.model.BlockReason
 import com.focusflow.core.domain.blocking.model.BlockingDecision
+import com.focusflow.core.domain.blocking.model.EmergencyPass
 import com.focusflow.core.domain.blocking.model.RemoteDetectionSelectors
 import com.focusflow.core.domain.blocking.model.StudyModeConfig
 import com.focusflow.core.domain.blocking.repository.AdvancedBlockingRepository
+import com.focusflow.core.domain.blocking.repository.BlockRuleRepository
+import com.focusflow.core.domain.blocking.repository.EmergencyPassRepository
 import com.focusflow.core.domain.blocking.repository.StudyModeRepository
 import com.focusflow.core.domain.model.SessionState
 import com.focusflow.core.domain.repository.FocusSessionRepository
+import com.focusflow.core.domain.repository.UserPreferencesRepository
+import com.focusflow.core.domain.usage.repository.AppListRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.util.Calendar
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import javax.inject.Inject
 
 private const val PKG_YOUTUBE = "com.google.android.youtube"
 private const val PKG_INSTAGRAM = "com.instagram.android"
 private const val ACTION_DEBOUNCE_MS = 800L
+private const val MINUTES_PER_HOUR = 60
 
 @AndroidEntryPoint
 class FocusAccessibilityService : AccessibilityService() {
@@ -38,13 +49,23 @@ class FocusAccessibilityService : AccessibilityService() {
     @Inject lateinit var studyModeRepository: StudyModeRepository
     @Inject lateinit var focusSessionRepository: FocusSessionRepository
     @Inject lateinit var blockerOverlayManager: BlockerOverlayManager
+    @Inject lateinit var emergencyPassRepository: EmergencyPassRepository
+    @Inject lateinit var appListRepository: AppListRepository
+    @Inject lateinit var blockRuleRepository: BlockRuleRepository
+    @Inject lateinit var userPreferencesRepository: UserPreferencesRepository
+    @Inject lateinit var clock: Clock
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var collectorsJob: Job? = null
 
-    private var advancedConfig = AdvancedBlockingConfig()
-    private var studyConfig = StudyModeConfig()
-    private var remoteSelectors = RemoteDetectionSelectors()
-    private var sessionState = SessionState.IDLE
+    @Volatile private var advancedConfig = AdvancedBlockingConfig()
+    @Volatile private var studyConfig = StudyModeConfig()
+    @Volatile private var remoteSelectors = RemoteDetectionSelectors()
+    @Volatile private var sessionState = SessionState.IDLE
+    @Volatile private var emergencyPass = EmergencyPass()
+    @Volatile private var userEssentials: Set<String> = emptySet()
+    @Volatile private var blockRulesByPkg: Map<String, AppBlockRule> = emptyMap()
+    @Volatile private var isStrictFocusMode = false
 
     private var lastActionTimestamp = 0L
 
@@ -53,28 +74,25 @@ class FocusAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-
-        serviceScope.launch {
-            advancedBlockingRepository.getConfig().collect {
-                advancedConfig = it
+        collectorsJob?.cancel()
+        collectorsJob = serviceScope.launch {
+            launch { advancedBlockingRepository.getConfig().collect { advancedConfig = it } }
+            launch { studyModeRepository.getStudyModeConfig().collect { studyConfig = it } }
+            launch { advancedBlockingRepository.getRemoteSelectors().collect { remoteSelectors = it } }
+            launch {
+                focusSessionRepository.currentSession.collect { session ->
+                    sessionState = session?.state ?: SessionState.IDLE
+                }
             }
-        }
-
-        serviceScope.launch {
-            studyModeRepository.getStudyModeConfig().collect {
-                studyConfig = it
+            launch { emergencyPassRepository.emergencyPass.collect { emergencyPass = it } }
+            launch { appListRepository.getUserEssentials().collect { userEssentials = it } }
+            launch {
+                blockRuleRepository.observeAllRules().collect { rules ->
+                    blockRulesByPkg = rules.associateBy { it.packageName }
+                }
             }
-        }
-
-        serviceScope.launch {
-            advancedBlockingRepository.getRemoteSelectors().collect {
-                remoteSelectors = it
-            }
-        }
-
-        serviceScope.launch {
-            focusSessionRepository.currentSession.collect { session ->
-                sessionState = session?.state ?: SessionState.IDLE
+            launch {
+                userPreferencesRepository.getStrictFocusModeEnabled().collect { isStrictFocusMode = it }
             }
         }
     }
@@ -83,16 +101,18 @@ class FocusAccessibilityService : AccessibilityService() {
         if (event == null) return
         val packageName = event.packageName?.toString() ?: return
 
-        // Strictly target only YouTube and Instagram
+        // Strictly monitor only configured distraction-feed video surfaces
         if (packageName != PKG_YOUTUBE && packageName != PKG_INSTAGRAM) return
 
-        // Pause monitoring when screen is off or device locked
-        if (powerManager?.isInteractive == false || keyguardManager?.isDeviceLocked == true) return
+        // Pause monitoring when screen is off or device is locked
+        val locked = keyguardManager?.isKeyguardLocked == true || keyguardManager?.isDeviceLocked == true
+        if (powerManager?.isInteractive == false || locked) return
 
         // Respect remote kill switch
-        if (remoteSelectors.killSwitchEnabled) return
+        val selectors = remoteSelectors
+        if (selectors.killSwitchEnabled) return
 
-        val now = System.currentTimeMillis()
+        val now = clock.now()
         if (now - lastActionTimestamp < ACTION_DEBOUNCE_MS) return
 
         val rootNode = rootInActiveWindow ?: return
@@ -103,42 +123,53 @@ class FocusAccessibilityService : AccessibilityService() {
 
             // 1. Shorts / Reels Detection using Remote Config identifiers
             val targetViewIds = if (packageName == PKG_YOUTUBE) {
-                remoteSelectors.youtubeShortsViewIds
+                selectors.youtubeShortsViewIds
             } else {
-                remoteSelectors.instagramReelsViewIds
+                selectors.instagramReelsViewIds
             }
 
             for (viewId in targetViewIds) {
+                if (viewId.isBlank()) continue
                 val nodes = rootNode.findAccessibilityNodeInfosByViewId(viewId)
-                if (nodes.isNotEmpty()) {
+                val matched = nodes.isNotEmpty()
+                nodes.forEach { @Suppress("DEPRECATION") it.recycle() }
+                if (matched) {
                     isFeedDetected = true
-                    nodes.forEach { it.recycle() }
                     break
                 }
             }
 
-            // Fallback content-description check if view IDs shift dynamically
+            // Secondary structural label fallback for feed tabs only (ephemeral, never stored/logged)
             if (!isFeedDetected) {
                 val desc = event.contentDescription?.toString()?.lowercase() ?: ""
-                val text = event.text.joinToString().lowercase()
+                val text = event.text.joinToString(separator = " ").lowercase()
                 if (desc.contains("shorts") || desc.contains("reels") || text.contains("shorts") || text.contains("reels")) {
                     isFeedDetected = true
                 }
             }
 
-            // 2. YouTube Study Mode: inspect video channel name (ephemeral, zero logging)
-            if (packageName == PKG_YOUTUBE && studyConfig.isEnabled && !isFeedDetected) {
-                detectedChannelName = findYouTubeChannelName(rootNode)
+            // 2. YouTube Study Mode: inspect video channel name transiently using Remote Config IDs
+            if (packageName == PKG_YOUTUBE &&
+                studyConfig.isEnabled &&
+                !studyConfig.isKillSwitchActive &&
+                !selectors.studyModeKillSwitchEnabled &&
+                !isFeedDetected
+            ) {
+                detectedChannelName = findYouTubeChannelName(rootNode, selectors.youtubeChannelViewIds)
             }
 
-            // 3. Evaluate with pure domain Rules Engine
-            val calendar = Calendar.getInstance()
+            // 3. Evaluate with pure domain Rules Engine including SafeList & Emergency Pass
+            val localDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault())
             val signals = BlockingSignals(
                 packageName = packageName,
                 nowEpochMs = now,
-                dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK),
-                minuteOfDay = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE),
+                dayOfWeek = localDateTime.dayOfWeek.value,
+                minuteOfDay = localDateTime.hour * MINUTES_PER_HOUR + localDateTime.minute,
                 sessionState = sessionState,
+                emergencyPass = emergencyPass,
+                userEssentials = userEssentials,
+                blockRule = blockRulesByPkg[packageName],
+                isStrictFocusMode = isStrictFocusMode,
                 isShortFormFeedDetected = isFeedDetected,
                 detectedChannelName = detectedChannelName,
                 advancedBlockingConfig = advancedConfig,
@@ -151,7 +182,6 @@ class FocusAccessibilityService : AccessibilityService() {
                 lastActionTimestamp = now
                 when (decision.reason) {
                     BlockReason.SHORT_FORM_FEED -> {
-                        // Gentle exit: system back action redirects user out of short-form feed
                         performGlobalAction(GLOBAL_ACTION_BACK)
                     }
                     BlockReason.STUDY_MODE_CHANNEL_NOT_ALLOWLISTED -> {
@@ -160,45 +190,38 @@ class FocusAccessibilityService : AccessibilityService() {
                             blockerOverlayManager.showOverlay(
                                 packageName = packageName,
                                 decision = decision,
-                                onEmergencyPass = {},
+                                onEmergencyPass = { emergencyPassRepository.requestPass() },
                             )
                         }
                     }
-                    else -> {
-                        // Other reasons handled by ForegroundAppDetector overlay
-                    }
+                    else -> Unit
                 }
             }
         } finally {
+            @Suppress("DEPRECATION")
             rootNode.recycle()
         }
     }
 
-    private fun findYouTubeChannelName(root: AccessibilityNodeInfo): String? {
-        val candidateNodes = root.findAccessibilityNodeInfosByViewId("com.google.android.youtube:id/channel_title")
-        if (candidateNodes.isNotEmpty()) {
-            val name = candidateNodes.first().text?.toString()
-            candidateNodes.forEach { it.recycle() }
-            if (!name.isNullOrBlank()) return name
+    private fun findYouTubeChannelName(
+        root: AccessibilityNodeInfo,
+        configuredViewIds: List<String>,
+    ): String? {
+        for (viewId in configuredViewIds) {
+            if (viewId.isBlank()) continue
+            val candidateNodes = root.findAccessibilityNodeInfosByViewId(viewId)
+            val foundName = candidateNodes.firstOrNull()?.text?.toString()?.trim()?.takeIf { it.isNotBlank() }
+            candidateNodes.forEach { @Suppress("DEPRECATION") it.recycle() }
+            if (foundName != null) return foundName
         }
-
-        // Secondary check by channel sub-text or video subtitle container
-        val subNodes = root.findAccessibilityNodeInfosByViewId("com.google.android.youtube:id/owner_name")
-        if (subNodes.isNotEmpty()) {
-            val name = subNodes.first().text?.toString()
-            subNodes.forEach { it.recycle() }
-            if (!name.isNullOrBlank()) return name
-        }
-
         return null
     }
 
-    override fun onInterrupt() {
-        // Accessibility service interrupted by system
-    }
+    override fun onInterrupt() = Unit
 
     override fun onDestroy() {
         super.onDestroy()
+        collectorsJob?.cancel()
         serviceScope.cancel()
     }
 }

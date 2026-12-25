@@ -15,6 +15,7 @@ interface AuthRepository {
     suspend fun signInAnonymously(): Result<UserAccount>
     suspend fun signInWithGoogle(idToken: String): Result<UserAccount>
     suspend fun linkGoogleAccount(idToken: String): Result<UserAccount>
+    suspend fun updateDisplayName(displayName: String): Result<Unit>
     suspend fun signOut(): Result<Unit>
     suspend fun deleteAccount(): Result<Unit>
 }

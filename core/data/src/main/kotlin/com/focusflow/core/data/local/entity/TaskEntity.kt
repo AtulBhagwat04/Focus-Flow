@@ -12,8 +12,8 @@ data class TaskEntity(
     val completedSeconds: Int,
     val isCompleted: Boolean,
     val isCurrentFocus: Boolean = false,
-    val createdAtEpochMs: Long = System.currentTimeMillis(),
-    val updatedAtEpochMs: Long = System.currentTimeMillis(),
+    val createdAtEpochMs: Long = 0L,
+    val updatedAtEpochMs: Long = 0L,
 )
 
 fun TaskEntity.asDomainModel(): FocusTask = FocusTask(
@@ -26,8 +26,8 @@ fun TaskEntity.asDomainModel(): FocusTask = FocusTask(
 )
 
 fun FocusTask.asEntity(
-    createdAtEpochMs: Long = System.currentTimeMillis(),
-    updatedAtEpochMs: Long = System.currentTimeMillis(),
+    createdAtEpochMs: Long = 0L,
+    updatedAtEpochMs: Long = 0L,
 ): TaskEntity = TaskEntity(
     id = id,
     title = title,

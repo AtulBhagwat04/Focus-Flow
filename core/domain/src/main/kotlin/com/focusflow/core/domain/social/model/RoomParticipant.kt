@@ -4,5 +4,5 @@ data class RoomParticipant(
     val userId: String,
     val displayName: String,
     val state: PresenceState = PresenceState.FOCUSING,
-    val joinedAtTimestamp: Long = System.currentTimeMillis(),
+    val joinedAtTimestamp: Long = 0L,
 )

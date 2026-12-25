@@ -234,7 +234,7 @@ fun ProfileScreenContent(
             ) {
                 Spacer(modifier = Modifier.height(4.dp))
 
-                val name = uiState.account?.displayName?.takeIf { it.isNotBlank() } ?: "Atul Bhagwat"
+                val name = uiState.account?.displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.profile_account_default_name)
                 val level = uiState.level
                 val xp = uiState.xp
 

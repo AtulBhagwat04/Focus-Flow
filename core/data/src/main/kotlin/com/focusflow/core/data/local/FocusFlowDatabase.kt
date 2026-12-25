@@ -2,6 +2,7 @@ package com.focusflow.core.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.focusflow.core.data.local.dao.AccountCleanupDao
 import com.focusflow.core.data.local.dao.BlockingDao
 import com.focusflow.core.data.local.dao.FocusSessionDao
 import com.focusflow.core.data.local.dao.SocialDao
@@ -52,4 +53,5 @@ abstract class FocusFlowDatabase : RoomDatabase() {
     abstract fun socialDao(): SocialDao
     abstract fun studyModeDao(): StudyModeDao
     abstract fun taskDao(): TaskDao
+    abstract fun accountCleanupDao(): AccountCleanupDao
 }

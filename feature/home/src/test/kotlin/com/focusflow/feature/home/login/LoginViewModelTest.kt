@@ -204,6 +204,8 @@ private class FakeAuthRepository : AuthRepository {
 
     override suspend fun linkGoogleAccount(idToken: String): Result<UserAccount> = googleSignInResult
 
+    override suspend fun updateDisplayName(displayName: String): Result<Unit> = Result.success(Unit)
+
     override suspend fun signOut(): Result<Unit> = Result.success(Unit)
 
     override suspend fun deleteAccount(): Result<Unit> = Result.success(Unit)

@@ -46,14 +46,18 @@ class TasksViewModel @Inject constructor(
     }
 
     fun onAddTask(title: String, durationMinutes: Int) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) return
         viewModelScope.launch {
-            taskRepository.addTask(title, durationMinutes)
+            taskRepository.addTask(cleanTitle, durationMinutes)
         }
     }
 
     fun onUpdateTask(taskId: String, title: String, durationMinutes: Int) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) return
         viewModelScope.launch {
-            taskRepository.updateTask(taskId, title, durationMinutes)
+            taskRepository.updateTask(taskId, cleanTitle, durationMinutes)
         }
     }
 

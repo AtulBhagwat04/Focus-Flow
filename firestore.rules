@@ -12,18 +12,61 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // User profile and gamification document
+    function validString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    function protectedGamificationUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'xp',
+        'level',
+        'coins',
+        'currentStreakDays',
+        'longestStreakDays',
+        'totalFocusMinutes'
+      ]);
+    }
+
+    function validInitialGamification() {
+      return (!('xp' in request.resource.data) || request.resource.data.xp == 0)
+        && (!('level' in request.resource.data) || request.resource.data.level == 1)
+        && (!('coins' in request.resource.data) || request.resource.data.coins == 0)
+        && (!('currentStreakDays' in request.resource.data) || request.resource.data.currentStreakDays == 0)
+        && (!('longestStreakDays' in request.resource.data) || request.resource.data.longestStreakDays == 0)
+        && (!('totalFocusMinutes' in request.resource.data) || request.resource.data.totalFocusMinutes == 0);
+    }
+
+    // User profile and owned subcollections (server-authoritative gamification fields protected)
     match /users/{userId} {
-      allow read, write: if isOwner(userId);
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validInitialGamification();
+      allow update: if isOwner(userId) && protectedGamificationUnchanged();
+      allow delete: if isOwner(userId);
 
       // Focus sessions subcollection
       match /sessions/{sessionId} {
-        allow read, write: if isOwner(userId);
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.id == sessionId
+          && request.resource.data.targetDurationMs is int
+          && request.resource.data.targetDurationMs >= 0
+          && request.resource.data.startedAtEpochMs is int
+          && request.resource.data.startedAtEpochMs >= 0;
+        allow delete: if isOwner(userId);
       }
 
       // Tasks subcollection
       match /tasks/{taskId} {
-        allow read, write: if isOwner(userId);
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.id == taskId
+          && validString(request.resource.data.title, 1, 200)
+          && request.resource.data.durationMinutes is int
+          && request.resource.data.durationMinutes >= 1
+          && request.resource.data.durationMinutes <= 480
+          && request.resource.data.completedSeconds is int
+          && request.resource.data.completedSeconds >= 0;
+        allow delete: if isOwner(userId);
       }
 
       // Settings and backup subcollection
@@ -37,18 +80,72 @@ service cloud.firestore {
       }
     }
 
-    // Focus rooms
-    match /rooms/{roomId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && request.resource.data.hostUserId == request.auth.uid;
-      allow update: if isAuthenticated();
-      allow delete: if isAuthenticated() && resource.data.hostUserId == request.auth.uid;
+    // Invite-code lookup directory (direct exact get only; listing disabled to prevent enumeration)
+    match /inviteCodes/{code} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create, update: if isAuthenticated()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'displayName'])
+        && validString(request.resource.data.displayName, 1, 80);
+      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
     }
 
-    // Leaderboards (weekly standings)
+    // Focus rooms (strict host vs participant privileges; private rooms unreadable to non-members; no plaintext passcodes)
+    match /rooms/{roomId} {
+      allow read: if isAuthenticated()
+        && (
+          !resource.data.isPrivate
+          || resource.data.hostUserId == request.auth.uid
+          || exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid))
+        );
+      allow create: if isAuthenticated()
+        && request.resource.data.hostUserId == request.auth.uid
+        && (!('accessCode' in request.resource.data) || request.resource.data.accessCode == null)
+        && validString(request.resource.data.name, 1, 60)
+        && validString(request.resource.data.subjectTag, 1, 30)
+        && request.resource.data.targetDurationMinutes is int
+        && request.resource.data.targetDurationMinutes >= 1
+        && request.resource.data.targetDurationMinutes <= 480
+        && request.resource.data.participantCount == 1;
+      allow update: if isAuthenticated() && (
+        (
+          resource.data.hostUserId == request.auth.uid
+          && request.resource.data.hostUserId == resource.data.hostUserId
+          && request.resource.data.createdAtTimestamp == resource.data.createdAtTimestamp
+          && (!('accessCode' in request.resource.data) || request.resource.data.accessCode == null)
+        )
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantCount'])
+          && request.resource.data.participantCount is int
+          && request.resource.data.participantCount >= 0
+          && request.resource.data.participantCount <= 500
+          && (
+            request.resource.data.participantCount == resource.data.participantCount + 1
+            || request.resource.data.participantCount == resource.data.participantCount - 1
+          )
+        )
+      );
+      allow delete: if isAuthenticated() && resource.data.hostUserId == request.auth.uid;
+
+      match /participants/{participantId} {
+        allow read: if isAuthenticated();
+        allow create, update: if isOwner(participantId)
+          && request.resource.data.uid == request.auth.uid;
+        allow delete: if isOwner(participantId)
+          || get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUserId == request.auth.uid;
+      }
+
+      match /secrets/{secretId} {
+        allow read, write: if isAuthenticated()
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUserId == request.auth.uid;
+      }
+    }
+
+    // Leaderboards (weekly standings — strictly server/Cloud Function authoritative)
     match /leaderboards/{boardId}/entries/{entryId} {
       allow read: if isAuthenticated();
-      allow write: if isOwner(entryId);
+      allow write: if false;
     }
 
     // Default deny for all other paths

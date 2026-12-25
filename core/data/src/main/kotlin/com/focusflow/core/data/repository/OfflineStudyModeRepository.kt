@@ -8,14 +8,12 @@ import com.focusflow.core.data.local.dao.StudyModeDao
 import com.focusflow.core.data.local.entity.StudyChannelEntity
 import com.focusflow.core.domain.blocking.model.StudyChannel
 import com.focusflow.core.domain.blocking.model.StudyModeConfig
+import com.focusflow.core.domain.blocking.repository.AdvancedBlockingRepository
 import com.focusflow.core.domain.blocking.repository.StudyModeRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,6 +23,7 @@ private val Context.studyModeDataStore by preferencesDataStore(name = "study_mod
 class OfflineStudyModeRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val studyModeDao: StudyModeDao,
+    private val advancedBlockingRepository: AdvancedBlockingRepository,
 ) : StudyModeRepository {
 
     private val KEY_STUDY_MODE_ENABLED = booleanPreferencesKey("study_mode_enabled")
@@ -39,13 +38,17 @@ class OfflineStudyModeRepository @Inject constructor(
             Pair(enabled, failClosed)
         }
 
-        return combine(prefsFlow, studyModeDao.getAllowlistedChannels()) { (enabled, failClosed), channels ->
+        return combine(
+            prefsFlow,
+            studyModeDao.getAllowlistedChannels(),
+            advancedBlockingRepository.getRemoteSelectors(),
+        ) { (enabled, failClosed), channels, selectors ->
             StudyModeConfig(
                 isEnabled = enabled,
                 allowlistedChannelIds = channels.map { it.channelId }.toSet(),
                 allowlistedChannelNames = channels.map { it.channelTitle }.toSet(),
                 failClosed = failClosed,
-                isKillSwitchActive = false,
+                isKillSwitchActive = selectors.studyModeKillSwitchEnabled || selectors.killSwitchEnabled,
             )
         }
     }

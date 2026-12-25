@@ -10,5 +10,5 @@ data class FocusRoom(
     val accessCode: String? = null,
     val targetDurationMinutes: Int = 25,
     val participantCount: Int = 1,
-    val createdAtTimestamp: Long = System.currentTimeMillis(),
+    val createdAtTimestamp: Long = 0L,
 )

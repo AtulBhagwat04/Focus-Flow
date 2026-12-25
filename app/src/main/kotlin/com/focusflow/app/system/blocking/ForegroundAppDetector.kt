@@ -5,6 +5,7 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.telecom.TelecomManager
 import android.util.Log
 import com.focusflow.core.common.time.Clock
@@ -138,7 +139,6 @@ class ForegroundAppDetector @Inject constructor(
         )
 
         val decision = BlockingRulesEngine.evaluate(signals)
-        Log.d(TAG, "Package: $foregroundPackage -> Decision: $decision (session=${session?.state}, strict=$isStrictFocusMode, rule=$blockRule)")
 
         when (decision) {
             is BlockingDecision.Block -> {
@@ -186,9 +186,13 @@ class ForegroundAppDetector @Inject constructor(
 
                 while (usageEvents.hasNextEvent()) {
                     usageEvents.getNextEvent(event)
-                    if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                    val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                            event.eventType == 1 // MOVE_TO_FOREGROUND
+                    } else {
                         event.eventType == 1 // MOVE_TO_FOREGROUND
-                    ) {
+                    }
+                    if (isResumed) {
                         if (event.timeStamp >= lastResumedTime) {
                             lastResumedTime = event.timeStamp
                             lastResumedPackage = event.packageName

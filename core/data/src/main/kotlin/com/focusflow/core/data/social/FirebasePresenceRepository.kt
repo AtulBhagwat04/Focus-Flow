@@ -1,5 +1,6 @@
 package com.focusflow.core.data.social
 
+import com.focusflow.core.common.time.Clock
 import com.focusflow.core.domain.auth.repository.AuthRepository
 import com.focusflow.core.domain.social.model.PresenceState
 import com.focusflow.core.domain.social.model.RoomParticipant
@@ -16,9 +17,14 @@ import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val MAX_NAME_LEN = 80
+private const val MAX_TAG_LEN = 30
+private const val MAX_REMAINING_SECONDS = 86_400L
+
 @Singleton
 class FirebasePresenceRepository @Inject constructor(
     private val authRepository: AuthRepository,
+    private val clock: Clock,
 ) : PresenceRepository {
 
     private val database: FirebaseDatabase by lazy {
@@ -29,14 +35,20 @@ class FirebasePresenceRepository @Inject constructor(
 
     override suspend fun updatePresence(presence: UserPresence): Result<Unit> = runCatching {
         val user = authRepository.currentUser.value ?: return@runCatching
+        val safeName = (user.displayName ?: presence.displayName)
+            .trim()
+            .take(MAX_NAME_LEN)
+            .ifBlank { "FocusFlow Member" }
+        val now = clock.now()
+
         if (isIncognitoMode || presence.isIncognito) {
             val incognitoPresence = mapOf(
                 "userId" to user.id,
-                "displayName" to (user.displayName ?: "FocusFlow Member"),
+                "displayName" to safeName,
                 "state" to PresenceState.IDLE.name,
                 "subjectTag" to null,
                 "sessionRemainingSeconds" to 0L,
-                "lastSeenTimestamp" to System.currentTimeMillis(),
+                "lastSeenTimestamp" to now,
                 "isIncognito" to true,
             )
             val ref = database.getReference("presence").child(user.id)
@@ -48,12 +60,12 @@ class FirebasePresenceRepository @Inject constructor(
         }
 
         val presenceMap = mapOf(
-            "userId" to presence.userId,
-            "displayName" to presence.displayName,
+            "userId" to user.id,
+            "displayName" to safeName,
             "state" to presence.state.name,
-            "subjectTag" to presence.subjectTag,
-            "sessionRemainingSeconds" to presence.sessionRemainingSeconds,
-            "lastSeenTimestamp" to presence.lastSeenTimestamp,
+            "subjectTag" to presence.subjectTag?.trim()?.take(MAX_TAG_LEN),
+            "sessionRemainingSeconds" to presence.sessionRemainingSeconds.coerceIn(0L, MAX_REMAINING_SECONDS),
+            "lastSeenTimestamp" to now,
             "isIncognito" to false,
         )
 
@@ -79,8 +91,10 @@ class FirebasePresenceRepository @Inject constructor(
                     displayName = snapshot.child("displayName").getValue(String::class.java) ?: "Member",
                     state = state,
                     subjectTag = snapshot.child("subjectTag").getValue(String::class.java),
-                    sessionRemainingSeconds = snapshot.child("sessionRemainingSeconds").getValue(Long::class.java) ?: 0L,
-                    lastSeenTimestamp = snapshot.child("lastSeenTimestamp").getValue(Long::class.java) ?: 0L,
+                    sessionRemainingSeconds = (snapshot.child("sessionRemainingSeconds").getValue(Long::class.java) ?: 0L)
+                        .coerceIn(0L, MAX_REMAINING_SECONDS),
+                    lastSeenTimestamp = (snapshot.child("lastSeenTimestamp").getValue(Long::class.java) ?: 0L)
+                        .coerceAtLeast(0L),
                     isIncognito = snapshot.child("isIncognito").getValue(Boolean::class.java) ?: false,
                 )
                 trySend(presence)
@@ -99,13 +113,14 @@ class FirebasePresenceRepository @Inject constructor(
         val ref = database.getReference("room_presence").child(roomId)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
+                val now = clock.now()
                 val participants = mutableListOf<RoomParticipant>()
                 for (child in snapshot.children) {
                     val userId = child.key ?: continue
                     val displayName = child.child("displayName").getValue(String::class.java) ?: "Member"
                     val stateName = child.child("state").getValue(String::class.java) ?: PresenceState.FOCUSING.name
                     val state = runCatching { PresenceState.valueOf(stateName) }.getOrDefault(PresenceState.FOCUSING)
-                    val joinedAt = child.child("joinedAtTimestamp").getValue(Long::class.java) ?: System.currentTimeMillis()
+                    val joinedAt = child.child("joinedAtTimestamp").getValue(Long::class.java) ?: now
 
                     participants.add(
                         RoomParticipant(
@@ -137,6 +152,7 @@ class FirebasePresenceRepository @Inject constructor(
                     userId = user.id,
                     displayName = user.displayName ?: "Member",
                     isIncognito = incognito,
+                    lastSeenTimestamp = clock.now(),
                 )
             )
         }

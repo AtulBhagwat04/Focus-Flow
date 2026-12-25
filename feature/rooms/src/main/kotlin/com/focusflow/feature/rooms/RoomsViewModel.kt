@@ -2,6 +2,7 @@ package com.focusflow.feature.rooms
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.focusflow.core.common.time.Clock
 import com.focusflow.core.domain.auth.repository.AuthRepository
 import com.focusflow.core.domain.social.model.FocusRoom
 import com.focusflow.core.domain.social.model.LeaderboardScope
@@ -33,6 +34,7 @@ class RoomsViewModel @Inject constructor(
     private val leaderboardRepository: LeaderboardRepository,
     private val friendsRepository: FriendsRepository,
     private val authRepository: AuthRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val selectedTab = MutableStateFlow(0)
@@ -115,11 +117,11 @@ class RoomsViewModel @Inject constructor(
                 accessCode = if (isPrivate) accessCode else null,
                 targetDurationMinutes = durationMinutes,
                 participantCount = 1,
-                createdAtTimestamp = System.currentTimeMillis(),
+                createdAtTimestamp = clock.now(),
             )
 
             focusRoomRepository.createRoom(room).fold(
-                onSuccess = { roomId ->
+                onSuccess = { _ ->
                     message.value = "Created and joined '${room.name}'."
                     // Also register room presence
                     user?.let { u ->
@@ -128,6 +130,7 @@ class RoomsViewModel @Inject constructor(
                             displayName = u.displayName ?: "Host",
                             state = PresenceState.FOCUSING,
                             subjectTag = room.subjectTag,
+                            lastSeenTimestamp = clock.now(),
                         )
                         presenceRepository.updatePresence(presence)
                     }
@@ -151,6 +154,7 @@ class RoomsViewModel @Inject constructor(
                                 userId = u.id,
                                 displayName = u.displayName ?: "Member",
                                 state = PresenceState.FOCUSING,
+                                lastSeenTimestamp = clock.now(),
                             )
                         )
                     }
@@ -174,6 +178,7 @@ class RoomsViewModel @Inject constructor(
                                 userId = u.id,
                                 displayName = u.displayName ?: "Member",
                                 state = PresenceState.IDLE,
+                                lastSeenTimestamp = clock.now(),
                             )
                         )
                     }

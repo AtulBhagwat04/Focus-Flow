@@ -1,5 +1,7 @@
 package com.focusflow.core.data.repository
 
+import com.focusflow.core.common.dispatcher.DispatcherProvider
+import com.focusflow.core.common.time.Clock
 import com.focusflow.core.data.local.dao.TaskDao
 import com.focusflow.core.data.local.entity.TaskEntity
 import com.focusflow.core.domain.auth.model.UserAccount
@@ -13,6 +15,8 @@ import com.google.firebase.firestore.SetOptions
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,8 +78,20 @@ class OfflineTaskRepositoryTest {
         override suspend fun signInAnonymously(): Result<UserAccount> = Result.success(UserAccount("test-uid"))
         override suspend fun signInWithGoogle(idToken: String): Result<UserAccount> = Result.success(UserAccount("test-uid"))
         override suspend fun linkGoogleAccount(idToken: String): Result<UserAccount> = Result.success(UserAccount("test-uid"))
+        override suspend fun updateDisplayName(displayName: String): Result<Unit> = Result.success(Unit)
         override suspend fun signOut(): Result<Unit> = Result.success(Unit)
         override suspend fun deleteAccount(): Result<Unit> = Result.success(Unit)
+    }
+
+    private val fakeClock = object : Clock {
+        override fun now(): Long = 1_700_000_000_000L
+    }
+
+    private val fakeDispatchers = object : DispatcherProvider {
+        override val main: CoroutineDispatcher = Dispatchers.Unconfined
+        override val io: CoroutineDispatcher = Dispatchers.Unconfined
+        override val default: CoroutineDispatcher = Dispatchers.Unconfined
+        override val unconfined: CoroutineDispatcher = Dispatchers.Unconfined
     }
 
     private lateinit var dao: FakeTaskDao
@@ -110,6 +126,8 @@ class OfflineTaskRepositoryTest {
             firestore = firestore,
             authRepository = authRepository,
             syncRepositoryProvider = { syncRepository },
+            clock = fakeClock,
+            dispatcherProvider = fakeDispatchers,
         )
     }
 
@@ -216,6 +234,8 @@ class OfflineTaskRepositoryTest {
             firestore = firestore,
             authRepository = unauthRepo,
             syncRepositoryProvider = { syncRepository },
+            clock = fakeClock,
+            dispatcherProvider = fakeDispatchers,
         )
 
         val task = offlineRepository.addTask(title = "Offline task", durationMinutes = 25)
@@ -228,5 +248,41 @@ class OfflineTaskRepositoryTest {
 
         // Verify WorkManager was asked to enqueue sync for when network connects
         verify { syncRepository.enqueueSync() }
+    }
+
+    @Test
+    fun accountSwitch_doesNotUploadPreviousUsersLocalTasksToNewAccount() = runBlocking {
+        dao.upsertTask(
+            TaskEntity(
+                id = "user-a-task",
+                title = "Confidential User A Task",
+                durationMinutes = 30,
+                completedSeconds = 0,
+                isCompleted = false,
+                createdAtEpochMs = 1_000L,
+                updatedAtEpochMs = 1_000L,
+            ),
+        )
+
+        authRepository.userFlow.value = UserAccount(uid = "user-b")
+        val observed = repository.tasks.first()
+
+        assertEquals(1, observed.size)
+        verify(exactly = 0) { firestore.batch() }
+    }
+
+    @Test
+    fun addTask_clampsInvalidDuration_andRejectsBlankTitle() = runBlocking {
+        val clamped = repository.addTask(title = "  Long\nSession  ", durationMinutes = 99_999)
+        assertEquals("LongSession", clamped.title)
+        assertEquals(480, clamped.durationMinutes)
+
+        var threw = false
+        try {
+            repository.addTask(title = "   ", durationMinutes = 25)
+        } catch (_: IllegalArgumentException) {
+            threw = true
+        }
+        assertTrue(threw)
     }
 }

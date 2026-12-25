@@ -1,5 +1,6 @@
 package com.focusflow.feature.limits
 
+import com.focusflow.core.common.time.Clock
 import com.focusflow.core.domain.blocking.model.AdvancedBlockingConfig
 import com.focusflow.core.domain.blocking.model.AppBlockRule
 import com.focusflow.core.domain.blocking.model.BlockSchedule
@@ -11,6 +12,11 @@ import com.focusflow.core.domain.blocking.repository.AdvancedBlockingRepository
 import com.focusflow.core.domain.blocking.repository.AppLimitRepository
 import com.focusflow.core.domain.blocking.repository.BlockRuleRepository
 import com.focusflow.core.domain.blocking.repository.StudyModeRepository
+import com.focusflow.core.domain.permission.AppPermission
+import com.focusflow.core.domain.permission.PermissionHealth
+import com.focusflow.core.domain.permission.PermissionHealthRepository
+import com.focusflow.core.domain.permission.PermissionState
+import com.focusflow.core.domain.repository.UserPreferencesRepository
 import com.focusflow.core.domain.usage.model.AppCategory
 import com.focusflow.core.domain.usage.model.InstalledApp
 import com.focusflow.core.domain.usage.repository.AppListRepository
@@ -117,11 +123,46 @@ class LimitsViewModelTest {
             Result.success(Unit)
     }
 
+    private class FakePermissionHealthRepository : PermissionHealthRepository {
+        val healthFlow = MutableStateFlow(
+            PermissionHealth(mapOf(AppPermission.ACCESSIBILITY to PermissionState.Denied)),
+        )
+        var refreshCount = 0
+
+        override val permissionHealth: Flow<PermissionHealth> = healthFlow
+
+        override suspend fun refreshHealth() {
+            refreshCount++
+        }
+    }
+
+    private class FakeUserPreferencesRepository : UserPreferencesRepository {
+        var disclosureAcceptedAt = 0L
+        override fun getWeeklyGoalHours(): Flow<Int> = flowOf(16)
+        override suspend fun setWeeklyGoalHours(hours: Int) {}
+        override fun getRemindersEnabled(): Flow<Boolean> = flowOf(true)
+        override suspend fun setRemindersEnabled(enabled: Boolean) {}
+        override fun getStrictFocusModeEnabled(): Flow<Boolean> = flowOf(false)
+        override suspend fun setStrictFocusModeEnabled(enabled: Boolean) {}
+        override fun getAppearanceTheme(): Flow<String> = flowOf("Light")
+        override suspend fun setAppearanceTheme(theme: String) {}
+        override fun getAccessibilityDisclosureAcceptedAtEpochMs(): Flow<Long> = flowOf(disclosureAcceptedAt)
+        override suspend fun setAccessibilityDisclosureAcceptedAtEpochMs(epochMs: Long) {
+            disclosureAcceptedAt = epochMs
+        }
+    }
+
+    private val fakeClock = object : Clock {
+        override fun now(): Long = 1_700_000_000_000L
+    }
+
     private lateinit var appListRepo: FakeAppListRepository
     private lateinit var blockRuleRepo: FakeBlockRuleRepository
     private lateinit var appLimitRepo: FakeAppLimitRepository
     private lateinit var advancedRepo: FakeAdvancedBlockingRepository
     private lateinit var studyModeRepo: FakeStudyModeRepository
+    private lateinit var permissionHealthRepo: FakePermissionHealthRepository
+    private lateinit var userPrefsRepo: FakeUserPreferencesRepository
     private lateinit var viewModel: LimitsViewModel
 
     @Before
@@ -132,6 +173,8 @@ class LimitsViewModelTest {
         appLimitRepo = FakeAppLimitRepository()
         advancedRepo = FakeAdvancedBlockingRepository()
         studyModeRepo = FakeStudyModeRepository()
+        permissionHealthRepo = FakePermissionHealthRepository()
+        userPrefsRepo = FakeUserPreferencesRepository()
 
         appListRepo.appsFlow.value = listOf(
             InstalledApp("com.instagram.android", "Instagram", isSafeListed = false, isEssential = false, category = AppCategory.SOCIAL),
@@ -145,6 +188,9 @@ class LimitsViewModelTest {
             appLimitRepository = appLimitRepo,
             advancedBlockingRepository = advancedRepo,
             studyModeRepository = studyModeRepo,
+            permissionHealthRepository = permissionHealthRepo,
+            userPreferencesRepository = userPrefsRepo,
+            clock = fakeClock,
         )
     }
 
@@ -240,5 +286,29 @@ class LimitsViewModelTest {
         viewModel.onRemoveStudyChannel("c2")
         val remaining = studyModeRepo.channelsFlow.first { it.isEmpty() }
         assertTrue(remaining.isEmpty())
+    }
+
+    @Test
+    fun isAccessibilityEnabled_tracksRealPermissionHealthAndRevocation() = runTest {
+        val deniedState = viewModel.uiState.first { !it.isLoading }
+        assertFalse(deniedState.isAccessibilityEnabled)
+
+        permissionHealthRepo.healthFlow.value = PermissionHealth(
+            mapOf(AppPermission.ACCESSIBILITY to PermissionState.Granted),
+        )
+        val grantedState = viewModel.uiState.first { it.isAccessibilityEnabled }
+        assertTrue(grantedState.isAccessibilityEnabled)
+
+        permissionHealthRepo.healthFlow.value = PermissionHealth(
+            mapOf(AppPermission.ACCESSIBILITY to PermissionState.Restricted),
+        )
+        val restrictedState = viewModel.uiState.first { !it.isAccessibilityEnabled }
+        assertFalse(restrictedState.isAccessibilityEnabled)
+    }
+
+    @Test
+    fun onAccessibilityDisclosureAccepted_recordsConsentTimestamp() = runTest {
+        viewModel.onAccessibilityDisclosureAccepted()
+        assertEquals(1_700_000_000_000L, userPrefsRepo.disclosureAcceptedAt)
     }
 }

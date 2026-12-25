@@ -1,5 +1,7 @@
 package com.focusflow.core.data.social
 
+import com.focusflow.core.common.dispatcher.DispatcherProvider
+import com.focusflow.core.common.time.Clock
 import com.focusflow.core.data.local.dao.SocialDao
 import com.focusflow.core.data.local.entity.FriendEntity
 import com.focusflow.core.domain.auth.repository.AuthRepository
@@ -7,8 +9,6 @@ import com.focusflow.core.domain.social.model.Friend
 import com.focusflow.core.domain.social.model.FriendStatus
 import com.focusflow.core.domain.social.repository.FriendsRepository
 import com.google.firebase.firestore.FirebaseFirestore
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -17,18 +17,20 @@ import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val MAX_INVITE_CODE_LEN = 24
+private const val MAX_DISPLAY_NAME_LEN = 80
+
 @Singleton
 class FirestoreFriendsRepository @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val socialDao: SocialDao,
     private val authRepository: AuthRepository,
+    private val dispatcherProvider: DispatcherProvider,
+    private val clock: Clock,
 ) : FriendsRepository {
 
-    private val scope = CoroutineScope(Dispatchers.IO)
-
     override fun getFriends(): Flow<List<Friend>> = callbackFlow {
-        // Collect local cache first
-        val localJob = scope.launch {
+        val localJob = launch(dispatcherProvider.io) {
             socialDao.getFriends().collect { entities ->
                 trySend(entities.map { it.toDomain() })
             }
@@ -53,7 +55,7 @@ class FirestoreFriendsRepository @Inject constructor(
                             status = status,
                         )
                     }
-                    scope.launch {
+                    launch(dispatcherProvider.io) {
                         socialDao.insertFriends(friends)
                     }
                 }
@@ -73,39 +75,37 @@ class FirestoreFriendsRepository @Inject constructor(
         val user = authRepository.currentUser.value
             ?: throw IllegalStateException("Must be signed in to add friends")
 
-        // Clean and normalize code
         val normalizedCode = inviteCode.trim().uppercase()
-        if (normalizedCode.isBlank()) throw IllegalArgumentException("Invite code cannot be empty")
+        require(normalizedCode.isNotBlank() && normalizedCode.length <= MAX_INVITE_CODE_LEN) {
+            "Invite code must be between 1 and $MAX_INVITE_CODE_LEN characters"
+        }
 
-        // Query user with this invite code in profiles
-        val snapshot = firestore.collection("users")
-            .whereEqualTo("inviteCode", normalizedCode)
-            .limit(1)
+        val inviteDoc = firestore.collection("inviteCodes")
+            .document(normalizedCode)
             .get()
             .await()
 
-        if (snapshot.isEmpty) {
-            // If code not found in remote, register a pseudo friend locally for demo / testing
-            val friendEntity = FriendEntity(
-                userId = "user_$normalizedCode",
-                displayName = "Friend ($normalizedCode)",
-                inviteCode = normalizedCode,
-                status = FriendStatus.ACCEPTED.name,
-            )
-            socialDao.insertFriends(listOf(friendEntity))
-            return@runCatching
+        if (!inviteDoc.exists()) {
+            throw IllegalArgumentException("Invite code not found")
         }
 
-        val targetDoc = snapshot.documents.first()
-        val targetUserId = targetDoc.id
-        val targetName = targetDoc.getString("displayName") ?: "Focus Buddy"
+        val targetUserId = inviteDoc.getString("uid")
+            ?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("Invite code is invalid")
+        if (targetUserId == user.id) {
+            throw IllegalArgumentException("You cannot add yourself as a friend")
+        }
 
-        // Save in current user's friends subcollection
+        val targetName = (inviteDoc.getString("displayName") ?: "Focus Buddy")
+            .trim()
+            .take(MAX_DISPLAY_NAME_LEN)
+            .ifBlank { "Focus Buddy" }
+
         val friendData = hashMapOf(
             "displayName" to targetName,
             "inviteCode" to normalizedCode,
             "status" to FriendStatus.ACCEPTED.name,
-            "addedAt" to System.currentTimeMillis(),
+            "addedAt" to clock.now(),
         )
         firestore.collection("users")
             .document(user.id)

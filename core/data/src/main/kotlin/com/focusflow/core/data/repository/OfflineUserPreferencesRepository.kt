@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.focusflow.core.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +31,8 @@ class OfflineUserPreferencesRepository @Inject constructor(
     private val KEY_REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
     private val KEY_APPEARANCE_THEME = stringPreferencesKey("appearance_theme")
     private val KEY_STRICT_FOCUS_MODE = booleanPreferencesKey("strict_focus_mode_enabled")
+    private val KEY_LAST_SIGNED_IN_UID = stringPreferencesKey("last_signed_in_uid")
+    private val KEY_ACCESSIBILITY_DISCLOSURE_ACCEPTED_AT = longPreferencesKey("accessibility_disclosure_accepted_at")
 
     override fun getWeeklyGoalHours(): Flow<Int> =
         context.userPreferencesDataStore.data.map { prefs ->
@@ -71,6 +75,43 @@ class OfflineUserPreferencesRepository @Inject constructor(
     override suspend fun setAppearanceTheme(theme: String) {
         context.userPreferencesDataStore.edit { prefs ->
             prefs[KEY_APPEARANCE_THEME] = theme
+        }
+    }
+
+    override suspend fun getLastSignedInUid(): String? =
+        context.userPreferencesDataStore.data.first()[KEY_LAST_SIGNED_IN_UID]
+
+    override suspend fun setLastSignedInUid(uid: String?) {
+        context.userPreferencesDataStore.edit { prefs ->
+            if (uid.isNullOrBlank()) {
+                prefs.remove(KEY_LAST_SIGNED_IN_UID)
+            } else {
+                prefs[KEY_LAST_SIGNED_IN_UID] = uid
+            }
+        }
+    }
+
+    override suspend fun clearAccountScopedPreferences(resetAll: Boolean) {
+        context.userPreferencesDataStore.edit { prefs ->
+            if (resetAll) {
+                prefs.clear()
+            } else {
+                prefs.remove(KEY_LAST_SIGNED_IN_UID)
+                prefs.remove(KEY_STRICT_FOCUS_MODE)
+                prefs.remove(KEY_WEEKLY_GOAL_HOURS)
+                prefs.remove(KEY_REMINDERS_ENABLED)
+            }
+        }
+    }
+
+    override fun getAccessibilityDisclosureAcceptedAtEpochMs(): Flow<Long> =
+        context.userPreferencesDataStore.data.map { prefs ->
+            prefs[KEY_ACCESSIBILITY_DISCLOSURE_ACCEPTED_AT] ?: 0L
+        }
+
+    override suspend fun setAccessibilityDisclosureAcceptedAtEpochMs(epochMs: Long) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[KEY_ACCESSIBILITY_DISCLOSURE_ACCEPTED_AT] = epochMs.coerceAtLeast(0L)
         }
     }
 }

@@ -6,6 +6,6 @@ data class UserPresence(
     val state: PresenceState = PresenceState.IDLE,
     val subjectTag: String? = null,
     val sessionRemainingSeconds: Long = 0L,
-    val lastSeenTimestamp: Long = System.currentTimeMillis(),
+    val lastSeenTimestamp: Long = 0L,
     val isIncognito: Boolean = false,
 )

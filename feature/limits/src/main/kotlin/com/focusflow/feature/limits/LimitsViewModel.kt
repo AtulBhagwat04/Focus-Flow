@@ -2,6 +2,7 @@ package com.focusflow.feature.limits
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.focusflow.core.common.time.Clock
 import com.focusflow.core.domain.blocking.model.AdvancedBlockingConfig
 import com.focusflow.core.domain.blocking.model.AppBlockRule
 import com.focusflow.core.domain.blocking.model.BlockSchedule
@@ -12,6 +13,9 @@ import com.focusflow.core.domain.blocking.repository.AdvancedBlockingRepository
 import com.focusflow.core.domain.blocking.repository.AppLimitRepository
 import com.focusflow.core.domain.blocking.repository.BlockRuleRepository
 import com.focusflow.core.domain.blocking.repository.StudyModeRepository
+import com.focusflow.core.domain.permission.AppPermission
+import com.focusflow.core.domain.permission.PermissionHealthRepository
+import com.focusflow.core.domain.repository.UserPreferencesRepository
 import com.focusflow.core.domain.usage.repository.AppListRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +48,9 @@ class LimitsViewModel @Inject constructor(
     private val appLimitRepository: AppLimitRepository,
     private val advancedBlockingRepository: AdvancedBlockingRepository,
     private val studyModeRepository: StudyModeRepository,
+    private val permissionHealthRepository: PermissionHealthRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -103,8 +110,9 @@ class LimitsViewModel @Inject constructor(
     val uiState: StateFlow<LimitsUiState> = combine(
         baseLimitsFlow,
         advancedFlow,
+        permissionHealthRepository.permissionHealth,
         userMessage,
-    ) { baseData, advData, msg ->
+    ) { baseData, advData, permissionHealth, msg ->
         LimitsUiState(
             searchQuery = baseData.query,
             apps = baseData.apps,
@@ -112,7 +120,7 @@ class LimitsViewModel @Inject constructor(
             advancedBlockingConfig = advData.advancedConfig,
             studyModeConfig = advData.studyConfig,
             studyChannels = advData.studyChannels,
-            isAccessibilityEnabled = true, // Detected dynamically by PermissionChecker
+            isAccessibilityEnabled = permissionHealth.stateOf(AppPermission.ACCESSIBILITY).isGranted,
             message = msg,
             isLoading = false,
         )
@@ -212,6 +220,18 @@ class LimitsViewModel @Inject constructor(
         viewModelScope.launch {
             studyModeRepository.removeChannel(channelId)
             userMessage.value = "Removed channel from Study Mode allowlist."
+        }
+    }
+
+    fun refreshPermissions() {
+        viewModelScope.launch {
+            permissionHealthRepository.refreshHealth()
+        }
+    }
+
+    fun onAccessibilityDisclosureAccepted() {
+        viewModelScope.launch {
+            userPreferencesRepository.setAccessibilityDisclosureAcceptedAtEpochMs(clock.now())
         }
     }
 

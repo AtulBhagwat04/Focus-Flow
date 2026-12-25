@@ -148,8 +148,6 @@ class ProfileViewModel @Inject constructor(
     ) { base, settings, stats ->
         val effectiveAccount = if (stats.customDisplayName != null && base.user != null) {
             base.user.copy(displayName = stats.customDisplayName)
-        } else if (stats.customDisplayName != null) {
-            UserAccount(uid = "local", displayName = stats.customDisplayName, isAnonymous = false)
         } else {
             base.user
         }
@@ -183,13 +181,6 @@ class ProfileViewModel @Inject constructor(
         initialValue = ProfileUiState(isLoading = true),
     )
 
-    init {
-        // Auto-initialize anonymous account if no user is signed in
-        viewModelScope.launch {
-            authRepository.signInAnonymously()
-        }
-    }
-
     fun onSyncClicked() {
         viewModelScope.launch {
             userMessage.value = "Starting sync..."
@@ -222,8 +213,10 @@ class ProfileViewModel @Inject constructor(
 
     fun onSignOutClicked() {
         viewModelScope.launch {
-            authRepository.signOut()
-            authRepository.signInAnonymously()
+            customDisplayName.value = null
+            authRepository.signOut().onFailure { error ->
+                userMessage.value = "Sign-out failed: ${error.message}"
+            }
         }
     }
 
@@ -231,8 +224,8 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             authRepository.deleteAccount().fold(
                 onSuccess = {
+                    customDisplayName.value = null
                     userMessage.value = "Account and data deleted."
-                    authRepository.signInAnonymously()
                 },
                 onFailure = { error ->
                     userMessage.value = "Deletion failed: ${error.message}"
@@ -264,8 +257,22 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun onUpdateDisplayName(name: String) {
-        customDisplayName.value = name
-        userMessage.value = "Name updated."
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) {
+            userMessage.value = "Display name cannot be blank."
+            return
+        }
+        viewModelScope.launch {
+            authRepository.updateDisplayName(cleanName).fold(
+                onSuccess = {
+                    customDisplayName.value = cleanName
+                    userMessage.value = "Name updated."
+                },
+                onFailure = { error ->
+                    userMessage.value = "Could not update name: ${error.message}"
+                },
+            )
+        }
     }
 }
 
