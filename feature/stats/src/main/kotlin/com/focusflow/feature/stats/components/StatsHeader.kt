@@ -78,7 +78,7 @@ fun StatsHeader(
                 color = Color.White,
                 border = BorderStroke(1.dp, FocusCardBorder),
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .clickable(
                         indication = ripple(bounded = true),
@@ -92,7 +92,7 @@ fun StatsHeader(
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = androidx.compose.material.icons.Icons.Outlined.Refresh,
@@ -109,7 +109,7 @@ fun StatsHeader(
                 color = Color.White,
                 border = BorderStroke(1.dp, FocusCardBorder),
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .clickable(
                         indication = ripple(bounded = true),
@@ -123,7 +123,7 @@ fun StatsHeader(
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.CalendarMonth,

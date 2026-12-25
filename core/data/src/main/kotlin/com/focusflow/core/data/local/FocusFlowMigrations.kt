@@ -21,4 +21,37 @@ object FocusFlowMigrations {
             )
         }
     }
+
+    /**
+     * Adds query-backed indexes on high-frequency DAO filters (`focus_sessions`, `app_usage`, `tasks`,
+     * and `leaderboard_entries`) without altering or removing any existing records.
+     */
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_focus_sessions_state_startedAtEpochMs` " +
+                    "ON `focus_sessions` (`state`, `startedAtEpochMs`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_focus_sessions_startedAtEpochMs` " +
+                    "ON `focus_sessions` (`startedAtEpochMs`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_app_usage_epochDay_totalTimeForegroundMs` " +
+                    "ON `app_usage` (`epochDay`, `totalTimeForegroundMs`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_tasks_isCurrentFocus` " +
+                    "ON `tasks` (`isCurrentFocus`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_tasks_isCompleted_createdAtEpochMs` " +
+                    "ON `tasks` (`isCompleted`, `createdAtEpochMs`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_leaderboard_entries_scope_rank` " +
+                    "ON `leaderboard_entries` (`scope`, `rank`)",
+            )
+        }
+    }
 }

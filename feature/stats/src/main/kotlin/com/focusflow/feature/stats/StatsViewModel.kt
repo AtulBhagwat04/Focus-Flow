@@ -68,18 +68,20 @@ class StatsViewModel @Inject constructor(
     private val selectedRange = MutableStateFlow(StatsTimeRange.WEEK)
     private val periodOffset = MutableStateFlow(0)
     private val isRefreshing = MutableStateFlow(false)
+    private val manualRefreshTick = MutableStateFlow(0)
     private var syncJob: Job? = null
 
     val uiState: StateFlow<StatsUiState> = combine(
         selectedRange,
         periodOffset,
         userPreferencesRepository.getWeeklyGoalHours(),
-    ) { range, offset, weeklyGoalHours ->
+        manualRefreshTick,
+    ) { range, offset, weeklyGoalHours, _ ->
         Triple(range, offset, weeklyGoalHours)
     }.flatMapLatest { (range, offset, weeklyGoalHours) ->
         val bounds = calculatePeriodBounds(range, offset, weeklyGoalHours)
 
-        // Asynchronously query and sync live device usage stats for this period range
+        // Single coordinated refresh for the active period range (never scans future days)
         launchRefreshForRange(bounds.startDay, bounds.endDay)
 
         val sessionsFlow = combine(
@@ -123,79 +125,52 @@ class StatsViewModel @Inject constructor(
         initialValue = StatsUiState(isLoading = true),
     )
 
-    init {
-        refresh()
-    }
-
     fun onSelectRange(range: StatsTimeRange) {
         selectedRange.value = range
         periodOffset.value = 0
-        refresh()
     }
 
     fun onPreviousPeriod() {
         periodOffset.value = periodOffset.value - 1
-        refresh()
     }
 
     fun onNextPeriod() {
         if (periodOffset.value < 0) {
             periodOffset.value = periodOffset.value + 1
-            refresh()
         }
     }
 
     fun onResetToCurrentPeriod() {
         periodOffset.value = 0
-        refresh()
     }
 
     fun refresh() {
-        viewModelScope.launch(Dispatchers.IO) {
-            isRefreshing.value = true
-            try {
-                permissionHealthRepository.refreshHealth()
-                val weeklyGoal = try {
-                    userPreferencesRepository.getWeeklyGoalHours().first()
-                } catch (_: Exception) {
-                    16
-                }
-                val bounds = calculatePeriodBounds(selectedRange.value, periodOffset.value, weeklyGoal)
-                val zoneId = ZoneId.systemDefault()
-                val todayEpochDay = LocalDate.ofInstant(Instant.ofEpochMilli(clock.now()), zoneId).toEpochDay()
-                // Refresh today first so current stats are immediately available
-                if (todayEpochDay in bounds.startDay..bounds.endDay) {
-                    usageStatsRepository.refreshUsageForDay(todayEpochDay)
-                }
-                for (day in bounds.startDay..bounds.endDay) {
-                    if (day != todayEpochDay) {
-                        usageStatsRepository.refreshUsageForDay(day)
-                    }
-                }
-            } catch (_: Exception) {
-                // Ignore background sync errors
-            } finally {
-                isRefreshing.value = false
-            }
-        }
+        manualRefreshTick.value++
     }
 
     private fun launchRefreshForRange(startDay: Long, endDay: Long) {
         syncJob?.cancel()
         syncJob = viewModelScope.launch(Dispatchers.IO) {
+            isRefreshing.value = true
             try {
+                permissionHealthRepository.refreshHealth()
                 val zoneId = ZoneId.systemDefault()
                 val todayEpochDay = LocalDate.ofInstant(Instant.ofEpochMilli(clock.now()), zoneId).toEpochDay()
-                if (todayEpochDay in startDay..endDay) {
+                val clampedEndDay = minOf(endDay, todayEpochDay)
+                if (clampedEndDay < startDay) return@launch
+
+                if (todayEpochDay in startDay..clampedEndDay) {
                     usageStatsRepository.refreshUsageForDay(todayEpochDay)
                 }
-                for (day in startDay..endDay) {
+                for (day in startDay..clampedEndDay) {
                     if (day != todayEpochDay) {
                         usageStatsRepository.refreshUsageForDay(day)
                     }
                 }
             } catch (_: Exception) {
                 // Degrades gracefully on query or permission errors
+            } finally {
+                isRefreshing.value = false
             }
         }
     }
@@ -396,13 +371,11 @@ class StatsViewModel @Inject constructor(
             bounds = bounds,
             sessions = sessions,
             dailyStatsByEpochDay = dailyStatsByEpochDay,
-            fallbackFocusMs = effectiveFocusMs,
         )
         val dailyHoursList = chartBars.map { it.hours }
 
         // Highlights calculation
         val highlights = calculateHighlights(
-            range = range,
             sessions = sessions,
             dailyStatsByEpochDay = dailyStatsByEpochDay,
             allSessions = allSessions,
@@ -466,7 +439,6 @@ class StatsViewModel @Inject constructor(
         bounds: PeriodBounds,
         sessions: List<FocusSession>,
         dailyStatsByEpochDay: Map<Long, DailyUsageStats>,
-        fallbackFocusMs: Long,
     ): List<ChartBarItem> {
         val zoneId = ZoneId.systemDefault()
         val today = LocalDate.ofInstant(Instant.ofEpochMilli(clock.now()), zoneId)
@@ -490,10 +462,6 @@ class StatsViewModel @Inject constructor(
                     val dayStats = dailyStatsByEpochDay[epochDay]
                     if (dayStats != null && dayStats.totalFocusTimeMs > dayMs) {
                         dayMs = dayStats.totalFocusTimeMs
-                    }
-
-                    if (dayMs == 0L && sessions.isEmpty() && date == today && fallbackFocusMs > 0L) {
-                        dayMs = fallbackFocusMs
                     }
 
                     val hours = (dayMs.toFloat() / MILLIS_PER_HOUR.toFloat())
@@ -528,16 +496,13 @@ class StatsViewModel @Inject constructor(
                     val blockSessions = sessions.filter {
                         it.startedAtEpochMs in blockStart..blockEnd
                     }
-                    var blockMs = blockSessions.sumOf {
-                        it.elapsedDurationMs(it.completedAtEpochMs ?: it.startedAtEpochMs)
-                    }
-
-                    if (blockMs == 0L && sessions.isEmpty() && targetDate == today && fallbackFocusMs > 0L && index == 3) {
-                        blockMs = fallbackFocusMs
+                    val blockMs = blockSessions.sumOf {
+                        it.elapsedDurationMs(it.completedAtEpochMs ?: it.startedAtEpochMs).coerceAtLeast(0L)
                     }
 
                     val hours = (blockMs.toFloat() / MILLIS_PER_HOUR.toFloat())
 
+                    val currentHour = LocalTime.ofInstant(Instant.ofEpochMilli(clock.now()), zoneId).hour
                     ChartBarItem(
                         id = "day_block_$index",
                         label = label,
@@ -545,7 +510,7 @@ class StatsViewModel @Inject constructor(
                         hours = hours,
                         formattedDuration = formatHoursDisplay(hours),
                         isGoalReached = hours >= (bounds.dailyGoalHours / 4f),
-                        isCurrent = (targetDate == today && LocalTime.ofInstant(Instant.ofEpochMilli(clock.now()), zoneId).hour in hour until (hour + 4)),
+                        isCurrent = targetDate == today && currentHour in hour until (hour + 4),
                     )
                 }
             }
@@ -571,10 +536,12 @@ class StatsViewModel @Inject constructor(
                     val weekMs = maxOf(weekSessionMs, weekUsageMs)
                     val hours = (weekMs.toFloat() / MILLIS_PER_HOUR.toFloat())
 
+                    val startLabel = weekStart.format(DateTimeFormatter.ofPattern("MMM d"))
+                    val endLabel = weekEnd.format(DateTimeFormatter.ofPattern("d"))
                     ChartBarItem(
                         id = "month_week_$weekIndex",
                         label = "W${weekIndex + 1}",
-                        fullLabel = "Week ${weekIndex + 1} (${weekStart.format(DateTimeFormatter.ofPattern("MMM d"))}–${weekEnd.format(DateTimeFormatter.ofPattern("d"))})",
+                        fullLabel = "Week ${weekIndex + 1} ($startLabel–$endLabel)",
                         hours = hours,
                         formattedDuration = formatHoursDisplay(hours),
                         isGoalReached = hours >= bounds.dailyGoalHours,
@@ -586,7 +553,6 @@ class StatsViewModel @Inject constructor(
     }
 
     private fun calculateHighlights(
-        range: StatsTimeRange,
         sessions: List<FocusSession>,
         dailyStatsByEpochDay: Map<Long, DailyUsageStats>,
         allSessions: List<FocusSession>,
@@ -623,7 +589,8 @@ class StatsViewModel @Inject constructor(
         for (session in sessions) {
             val localTime = Instant.ofEpochMilli(session.startedAtEpochMs).atZone(zoneId).toLocalTime()
             val bucket = (localTime.hour / 2).coerceIn(0, 11)
-            hourBucketDurations[bucket] += session.elapsedDurationMs(session.completedAtEpochMs ?: session.startedAtEpochMs)
+            val endEpoch = session.completedAtEpochMs ?: session.startedAtEpochMs
+            hourBucketDurations[bucket] += session.elapsedDurationMs(endEpoch)
         }
         val hasSessionDuration = hourBucketDurations.any { it > 0L }
         val bestTimeWindow = if (hasSessionDuration) {
@@ -650,7 +617,8 @@ class StatsViewModel @Inject constructor(
         val dailyTotals = mutableMapOf<LocalDate, Long>()
         for (session in sessions) {
             val d = LocalDate.ofInstant(Instant.ofEpochMilli(session.startedAtEpochMs), zoneId)
-            dailyTotals[d] = (dailyTotals[d] ?: 0L) + session.elapsedDurationMs(session.completedAtEpochMs ?: session.startedAtEpochMs)
+            val sessionMs = session.elapsedDurationMs(session.completedAtEpochMs ?: session.startedAtEpochMs)
+            dailyTotals[d] = (dailyTotals[d] ?: 0L) + sessionMs
         }
         for ((epochDay, stats) in dailyStatsByEpochDay) {
             val d = LocalDate.ofEpochDay(epochDay)
@@ -684,7 +652,11 @@ class StatsViewModel @Inject constructor(
         } else {
             "0 days"
         }
-        val streakCaption = if (goalDaysCount > 0) "Goal days met" else if (streak > 0) "Active streak" else "Goal days met"
+        val streakCaption = when {
+            goalDaysCount > 0 -> "Goal days met"
+            streak > 0 -> "Active streak"
+            else -> "Goal days met"
+        }
 
         return StatsHighlights(
             bestDayName = bestDayName,

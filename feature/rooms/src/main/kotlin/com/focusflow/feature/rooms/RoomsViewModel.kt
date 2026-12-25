@@ -107,15 +107,20 @@ class RoomsViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             val user = authRepository.currentUser.value
+            if (user == null) {
+                message.value = "Sign in to host a focus room."
+                return@launch
+            }
+            val boundedDuration = durationMinutes.coerceIn(MIN_ROOM_DURATION_MINUTES, MAX_ROOM_DURATION_MINUTES)
             val room = FocusRoom(
                 id = UUID.randomUUID().toString(),
                 name = name.ifBlank { "Focus Room" },
-                hostUserId = user?.id ?: "",
-                hostDisplayName = user?.displayName ?: "Host",
+                hostUserId = user.id,
+                hostDisplayName = user.displayName ?: "Host",
                 subjectTag = subjectTag.ifBlank { "General" },
                 isPrivate = isPrivate,
                 accessCode = if (isPrivate) accessCode else null,
-                targetDurationMinutes = durationMinutes,
+                targetDurationMinutes = boundedDuration,
                 participantCount = 1,
                 createdAtTimestamp = clock.now(),
             )
@@ -124,16 +129,14 @@ class RoomsViewModel @Inject constructor(
                 onSuccess = { _ ->
                     message.value = "Created and joined '${room.name}'."
                     // Also register room presence
-                    user?.let { u ->
-                        val presence = UserPresence(
-                            userId = u.id,
-                            displayName = u.displayName ?: "Host",
-                            state = PresenceState.FOCUSING,
-                            subjectTag = room.subjectTag,
-                            lastSeenTimestamp = clock.now(),
-                        )
-                        presenceRepository.updatePresence(presence)
-                    }
+                    val presence = UserPresence(
+                        userId = user.id,
+                        displayName = user.displayName ?: "Host",
+                        state = PresenceState.FOCUSING,
+                        subjectTag = room.subjectTag,
+                        lastSeenTimestamp = clock.now(),
+                    )
+                    presenceRepository.updatePresence(presence)
                 },
                 onFailure = { error ->
                     message.value = "Failed to create room: ${error.message}"
@@ -226,5 +229,10 @@ class RoomsViewModel @Inject constructor(
 
     fun onClearMessage() {
         message.value = null
+    }
+
+    private companion object {
+        const val MIN_ROOM_DURATION_MINUTES = 5
+        const val MAX_ROOM_DURATION_MINUTES = 240
     }
 }

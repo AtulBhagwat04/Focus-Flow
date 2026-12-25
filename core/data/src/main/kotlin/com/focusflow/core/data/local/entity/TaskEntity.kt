@@ -1,10 +1,17 @@
 package com.focusflow.core.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.focusflow.core.domain.model.FocusTask
 
-@Entity(tableName = "tasks")
+@Entity(
+    tableName = "tasks",
+    indices = [
+        Index(value = ["isCurrentFocus"]),
+        Index(value = ["isCompleted", "createdAtEpochMs"]),
+    ],
+)
 data class TaskEntity(
     @PrimaryKey val id: String,
     val title: String,

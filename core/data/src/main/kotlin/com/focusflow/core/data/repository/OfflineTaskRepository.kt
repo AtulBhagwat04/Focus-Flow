@@ -117,19 +117,22 @@ class OfflineTaskRepository @Inject constructor(
     override suspend fun recordFocusProgress(taskId: String, additionalSeconds: Int): FocusTask? {
         val current = taskDao.getTaskById(taskId) ?: return null
         val safeDelta = additionalSeconds.coerceAtLeast(0)
-        if (safeDelta == 0) return current.asDomainModel()
-        val maxSec = current.durationMinutes * SECONDS_PER_MINUTE
-        val newSec = (current.completedSeconds + safeDelta).coerceAtMost(maxSec)
-        val isDone = newSec >= maxSec
-        val updated = current.copy(
-            completedSeconds = newSec,
-            isCompleted = current.isCompleted || isDone,
-            isCurrentFocus = if (isDone) false else current.isCurrentFocus,
-            updatedAtEpochMs = clock.now(),
-        )
-        taskDao.upsertTask(updated)
-        syncTaskToFirestore(updated)
-        return updated.asDomainModel()
+        return if (safeDelta == 0) {
+            current.asDomainModel()
+        } else {
+            val maxSec = current.durationMinutes * SECONDS_PER_MINUTE
+            val newSec = (current.completedSeconds + safeDelta).coerceAtMost(maxSec)
+            val isDone = newSec >= maxSec
+            val updated = current.copy(
+                completedSeconds = newSec,
+                isCompleted = current.isCompleted || isDone,
+                isCurrentFocus = if (isDone) false else current.isCurrentFocus,
+                updatedAtEpochMs = clock.now(),
+            )
+            taskDao.upsertTask(updated)
+            syncTaskToFirestore(updated)
+            updated.asDomainModel()
+        }
     }
 
     override suspend fun completeTask(taskId: String): FocusTask? {

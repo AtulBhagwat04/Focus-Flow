@@ -156,7 +156,8 @@ class FirestoreSyncRepository @Inject constructor(
             val tasksJson = tasks.joinToString(",", "[", "]") { t ->
                 val safeId = encodeJsonString(t.id)
                 val safeTitle = encodeJsonString(t.title)
-                """{"id":$safeId,"title":$safeTitle,"durationMinutes":${t.durationMinutes},"isCompleted":${t.isCompleted}}"""
+                val doneFlag = t.isCompleted
+                """{"id":$safeId,"title":$safeTitle,"durationMinutes":${t.durationMinutes},"isCompleted":$doneFlag}"""
             }
 
             val safeUid = encodeJsonString(user?.uid ?: "anonymous")

@@ -85,16 +85,12 @@ class FirestoreFriendsRepository @Inject constructor(
             .get()
             .await()
 
-        if (!inviteDoc.exists()) {
-            throw IllegalArgumentException("Invite code not found")
-        }
+        require(inviteDoc.exists()) { "Invite code not found" }
 
         val targetUserId = inviteDoc.getString("uid")
             ?.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("Invite code is invalid")
-        if (targetUserId == user.id) {
-            throw IllegalArgumentException("You cannot add yourself as a friend")
-        }
+        require(targetUserId != user.id) { "You cannot add yourself as a friend" }
 
         val targetName = (inviteDoc.getString("displayName") ?: "Focus Buddy")
             .trim()

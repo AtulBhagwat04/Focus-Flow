@@ -5,6 +5,10 @@ import com.focusflow.core.domain.audio.AmbientAudioPlayer
 import com.focusflow.core.domain.blocking.model.AppBlockRule
 import com.focusflow.core.domain.blocking.model.BlockSchedule
 import com.focusflow.core.domain.blocking.repository.BlockRuleRepository
+import com.focusflow.core.domain.permission.AppPermission
+import com.focusflow.core.domain.permission.PermissionHealth
+import com.focusflow.core.domain.permission.PermissionHealthRepository
+import com.focusflow.core.domain.permission.PermissionState
 import com.focusflow.core.domain.model.AmbientSound
 import com.focusflow.core.domain.model.FocusSession
 import com.focusflow.core.domain.model.SessionMode
@@ -250,8 +254,22 @@ class TimerViewModelTest {
     private lateinit var taskRepository: FakeTaskRepository
     private lateinit var prefsRepository: FakeUserPreferencesRepository
     private lateinit var blockRuleRepository: FakeBlockRuleRepository
+    private lateinit var permissionHealthRepository: FakePermissionHealthRepository
     private lateinit var clock: FakeClock
     private lateinit var viewModel: TimerViewModel
+
+    private class FakePermissionHealthRepository : PermissionHealthRepository {
+        val healthFlow = MutableStateFlow(
+            PermissionHealth(
+                mapOf(
+                    AppPermission.OVERLAY to PermissionState.Granted,
+                    AppPermission.USAGE_ACCESS to PermissionState.Granted,
+                ),
+            ),
+        )
+        override val permissionHealth: Flow<PermissionHealth> = healthFlow
+        override suspend fun refreshHealth() {}
+    }
 
     @Before
     fun setup() {
@@ -262,8 +280,18 @@ class TimerViewModelTest {
         taskRepository = FakeTaskRepository()
         prefsRepository = FakeUserPreferencesRepository()
         blockRuleRepository = FakeBlockRuleRepository()
+        permissionHealthRepository = FakePermissionHealthRepository()
         clock = FakeClock()
-        viewModel = TimerViewModel(sessionRepository, tagRepository, audioPlayer, clock, taskRepository, prefsRepository, blockRuleRepository)
+        viewModel = TimerViewModel(
+            sessionRepository,
+            tagRepository,
+            audioPlayer,
+            clock,
+            taskRepository,
+            prefsRepository,
+            blockRuleRepository,
+            permissionHealthRepository,
+        )
     }
 
     @After
@@ -308,6 +336,25 @@ class TimerViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state.isRunning)
+    }
+
+    @Test
+    fun permissionHealth_revokedOverlayOrUsage_updatesUiStateWithoutCrashing() = runTest {
+        runCurrent()
+        assertTrue(viewModel.uiState.value.hasOverlayPermission)
+        assertTrue(viewModel.uiState.value.hasUsageAccessPermission)
+
+        permissionHealthRepository.healthFlow.value = PermissionHealth(
+            mapOf(
+                AppPermission.OVERLAY to PermissionState.Denied,
+                AppPermission.USAGE_ACCESS to PermissionState.Denied,
+            ),
+        )
+        runCurrent()
+
+        assertFalse(viewModel.uiState.value.hasOverlayPermission)
+        assertFalse(viewModel.uiState.value.hasUsageAccessPermission)
+    }
         assertTrue(state.isActive)
         assertTrue(audioPlayer.playingState.value)
         assertEquals(AmbientSound.RAIN, audioPlayer.soundState.value)

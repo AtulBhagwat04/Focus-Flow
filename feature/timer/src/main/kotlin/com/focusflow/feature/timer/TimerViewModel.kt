@@ -11,6 +11,8 @@ import com.focusflow.core.domain.model.SessionMode
 import com.focusflow.core.domain.model.SessionState
 import com.focusflow.core.domain.model.SubjectTag
 import com.focusflow.core.domain.blocking.repository.BlockRuleRepository
+import com.focusflow.core.domain.permission.AppPermission
+import com.focusflow.core.domain.permission.PermissionHealthRepository
 import com.focusflow.core.domain.repository.FocusSessionRepository
 import com.focusflow.core.domain.repository.SubjectTagRepository
 import com.focusflow.core.domain.repository.TaskRepository
@@ -38,6 +40,7 @@ class TimerViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val blockRuleRepository: BlockRuleRepository,
+    private val permissionHealthRepository: PermissionHealthRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TimerUiState())
@@ -51,6 +54,7 @@ class TimerViewModel @Inject constructor(
         observeData()
         observeStrictFocusMode()
         observeBlockedApps()
+        observePermissionHealth()
     }
 
     private data class ObservedTimerData(
@@ -68,7 +72,9 @@ class TimerViewModel @Inject constructor(
             taskRepository.activeTask,
         ) { session, tags, sound, task ->
             ObservedTimerData(session, tags, sound, task)
-        }.onEach { (session, tags, sound, activeTask) ->
+        }.onEach { observed ->
+            val (session, tags, sound) = observed
+            val activeTask = observed.task
             _uiState.update { current ->
                 val now = clock.now()
                 val selectedTag = current.selectedTag ?: tags.firstOrNull()
@@ -308,6 +314,25 @@ class TimerViewModel @Inject constructor(
                 _uiState.update { it.copy(blockedAppsCount = count) }
             }
             .launchIn(viewModelScope)
+    }
+
+    private fun observePermissionHealth() {
+        permissionHealthRepository.permissionHealth
+            .onEach { health ->
+                _uiState.update {
+                    it.copy(
+                        hasOverlayPermission = health.stateOf(AppPermission.OVERLAY).isGranted,
+                        hasUsageAccessPermission = health.stateOf(AppPermission.USAGE_ACCESS).isGranted,
+                    )
+                }
+            }
+            .launchIn(viewModelScope)
+    }
+
+    fun refreshPermissions() {
+        viewModelScope.launch {
+            permissionHealthRepository.refreshHealth()
+        }
     }
 
     fun onSelectMode(mode: SessionMode) {

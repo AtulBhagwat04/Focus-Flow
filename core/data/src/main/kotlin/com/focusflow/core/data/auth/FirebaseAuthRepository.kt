@@ -138,7 +138,7 @@ class FirebaseAuthRepository internal constructor(
         if (cleanToken.isBlank()) {
             return Result.failure(IllegalArgumentException("Google ID token cannot be blank"))
         }
-        return try {
+        return runCatching {
             val previousUid = cleanupCoordinator.getLastActiveUid() ?: auth.currentUser?.uid
             val credential = GoogleAuthProvider.getCredential(cleanToken, null)
             val current = auth.currentUser
@@ -154,7 +154,7 @@ class FirebaseAuthRepository internal constructor(
                 auth.signInWithCredential(credential).await()
             }
             val firebaseUser = result.user
-                ?: return Result.failure(IllegalStateException("User is null after Google sign-in"))
+                ?: throw IllegalStateException("User is null after Google sign-in")
             if (previousUid != null && previousUid != firebaseUser.uid) {
                 cleanupCoordinator.clearAccountScopedData(resetAllPreferences = false)
             }
@@ -162,11 +162,9 @@ class FirebaseAuthRepository internal constructor(
             val user = firebaseUser.toDomain()
             _currentUser.value = user
             syncNonProtectedUserMetadata(user)
-            Result.success(user)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+            user
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
         }
     }
 
@@ -205,12 +203,13 @@ class FirebaseAuthRepository internal constructor(
         if (cleanName.isBlank()) {
             return Result.failure(IllegalArgumentException("Display name cannot be blank"))
         }
-        return try {
+        return runCatching {
             val user = auth.currentUser
-                ?: return Result.failure(IllegalStateException("No authenticated user"))
+                ?: throw IllegalStateException("No authenticated user")
             val request = profileRequestFactory(cleanName)
             user.updateProfile(request).await()
-            _currentUser.value = auth.currentUser?.toDomain() ?: _currentUser.value?.copy(displayName = cleanName)
+            _currentUser.value = auth.currentUser?.toDomain()
+                ?: _currentUser.value?.copy(displayName = cleanName)
             withTimeoutOrNull(PRESENCE_CLEANUP_TIMEOUT_MS) {
                 firestore.collection("users").document(user.uid).set(
                     mapOf(
@@ -221,11 +220,9 @@ class FirebaseAuthRepository internal constructor(
                     SetOptions.merge(),
                 ).await()
             }
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+            Unit
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
         }
     }
 
@@ -260,14 +257,12 @@ class FirebaseAuthRepository internal constructor(
     }
 
     override suspend fun deleteAccount(): Result<Unit> {
-        return try {
+        return runCatching {
             val user = auth.currentUser
-                ?: return Result.failure(IllegalStateException("No current user to delete"))
+                ?: throw IllegalStateException("No current user to delete")
             val lastSignIn = user.metadata?.lastSignInTimestamp ?: 0L
-            if (lastSignIn > 0L && (clock.now() - lastSignIn) > RECENT_AUTH_WINDOW_MS) {
-                return Result.failure(
-                    IllegalStateException("Please sign in again before deleting your account."),
-                )
+            check(lastSignIn <= 0L || (clock.now() - lastSignIn) <= RECENT_AUTH_WINDOW_MS) {
+                "Please sign in again before deleting your account."
             }
             val uid = user.uid
             withContext(dispatcherProvider.io) {
@@ -277,20 +272,18 @@ class FirebaseAuthRepository internal constructor(
                 deleteRemoteUserRecordsBestEffort(uid)
                 try {
                     user.delete().await()
-                } catch (_: FirebaseAuthRecentLoginRequiredException) {
-                    return@withContext Result.failure(
-                        IllegalStateException("Please sign in again before deleting your account."),
+                } catch (recentAuth: FirebaseAuthRecentLoginRequiredException) {
+                    throw IllegalStateException(
+                        "Please sign in again before deleting your account.",
+                        recentAuth,
                     )
                 }
                 _currentUser.value = null
                 cleanupCoordinator.clearAccountScopedData(resetAllPreferences = true)
                 cleanupCoordinator.recordActiveUser(null)
-                Result.success(Unit)
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
         }
     }
 
@@ -325,7 +318,9 @@ class FirebaseAuthRepository internal constructor(
                     put("uid", user.uid)
                     put("isAnonymous", user.isAnonymous)
                     put("updatedAtEpochMs", clock.now())
-                    user.displayName?.takeIf { it.isNotBlank() }?.let { put("displayName", it.take(MAX_DISPLAY_NAME_LENGTH)) }
+                    user.displayName?.takeIf { it.isNotBlank() }?.let { name ->
+                        put("displayName", name.take(MAX_DISPLAY_NAME_LENGTH))
+                    }
                     user.email?.takeIf { it.isNotBlank() }?.let { put("email", it) }
                 }
                 firestore.collection("users").document(user.uid)

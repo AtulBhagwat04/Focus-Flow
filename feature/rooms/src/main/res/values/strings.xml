@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rooms_screen_title">Focus Rooms</string>
+    <string name="rooms_cd_incognito_on">Incognito active</string>
+    <string name="rooms_cd_incognito_off">Incognito off</string>
+    <string name="rooms_action_host">Host</string>
+    <string name="rooms_tab_live">Live Rooms</string>
+    <string name="rooms_tab_leaderboard">Leaderboard</string>
+    <string name="rooms_tab_buddies">Buddies</string>
+    <string name="rooms_empty_title">No open study rooms right now</string>
+    <string name="rooms_empty_description">Host a quiet focus room and invite friends or study alongside other focused people.</string>
+    <string name="rooms_empty_action">Host the first room</string>
+    <string name="rooms_filter_global">Global</string>
+    <string name="rooms_filter_buddies">Buddies</string>
+    <string name="rooms_passcode_dialog_title">Enter Room Passcode</string>
+    <string name="rooms_passcode_label">Passcode</string>
+    <string name="rooms_action_join">Join</string>
+    <string name="rooms_action_cancel">Cancel</string>
+    <string name="rooms_no_chat_title">Silent &amp; Distraction-Free</string>
+    <string name="rooms_no_chat_body">Rooms show live focus presence and shared timers without text chat or social feeds.</string>
+    <string name="rooms_active_inside">You are inside: %1$s</string>
+    <string name="rooms_active_meta">%1$s • %2$d min session</string>
+    <string name="rooms_cd_leave_room">Leave Room</string>
+    <string name="rooms_active_live_focusers">Live Focusers (%1$d):</string>
+    <string name="rooms_participant_you">You (Focusing)</string>
+    <string name="rooms_cd_private_room">Private Room</string>
+    <string name="rooms_duration_short">%1$dm</string>
+    <string name="rooms_hosted_by">Hosted by %1$s</string>
+    <string name="rooms_live_focusing">%1$d focusing live</string>
+    <string name="rooms_join_room">Join Room</string>
+    <string name="rooms_create_dialog_title">Host a Focus Room</string>
+    <string name="rooms_create_name_label">Room Name</string>
+    <string name="rooms_create_name_placeholder">e.g. Late Night Study</string>
+    <string name="rooms_create_tag_label">Subject Tag</string>
+    <string name="rooms_create_duration_label">Session Duration</string>
+    <string name="rooms_create_private_toggle">Private Room (gated by passcode)</string>
+    <string name="rooms_create_passcode_label">Room Passcode</string>
+    <string name="rooms_create_passcode_placeholder">e.g. 1234</string>
+    <string name="rooms_create_confirm">Create Room</string>
+</resources>

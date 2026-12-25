@@ -52,13 +52,12 @@ object SafeListPolicy {
         ownPackageNames: Set<String> = OWN_PACKAGE_NAMES,
     ): Boolean {
         val normalized = packageName.trim()
-        if (normalized.isEmpty()) return true
-        if (ownPackageNames.contains(normalized)) return true
-        if (CRITICAL_SYSTEM_PACKAGES.contains(normalized)) return true
-        if (isDefaultLauncher) return true
-        if (isDefaultDialer) return true
-        if (userEssentials.contains(normalized)) return true
-        return false
+        return normalized.isEmpty() ||
+            ownPackageNames.contains(normalized) ||
+            CRITICAL_SYSTEM_PACKAGES.contains(normalized) ||
+            isDefaultLauncher ||
+            isDefaultDialer ||
+            userEssentials.contains(normalized)
     }
 
     /**

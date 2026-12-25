@@ -31,9 +31,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
             try {
                 focusSessionRepository.reconcileActiveSessionAfterBootOrClockChange()
                 val active = focusSessionRepository.currentSession.firstOrNull()
-                if (active != null && active.state.isActive &&
-                    (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED)
-                ) {
+                val isRestartAction = action in SERVICE_RESTART_ACTIONS
+                if (active?.state?.isActive == true && isRestartAction) {
                     val serviceIntent = Intent(context, FocusSessionService::class.java).apply {
                         this.action = FocusSessionService.ACTION_START
                     }
@@ -48,9 +47,11 @@ class BootCompletedReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private val SUPPORTED_ACTIONS = setOf(
+        private val SERVICE_RESTART_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
+        )
+        private val SUPPORTED_ACTIONS = SERVICE_RESTART_ACTIONS + setOf(
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
         )

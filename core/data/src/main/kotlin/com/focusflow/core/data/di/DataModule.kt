@@ -144,7 +144,10 @@ abstract class DataModule {
                 FocusFlowDatabase::class.java,
                 "focusflow.db",
             )
-            .addMigrations(FocusFlowMigrations.MIGRATION_6_7)
+            .addMigrations(
+                FocusFlowMigrations.MIGRATION_6_7,
+                FocusFlowMigrations.MIGRATION_7_8,
+            )
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)

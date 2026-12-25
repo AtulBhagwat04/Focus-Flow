@@ -1,12 +1,19 @@
 package com.focusflow.core.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.focusflow.core.domain.model.FocusSession
 import com.focusflow.core.domain.model.SessionMode
 import com.focusflow.core.domain.model.SessionState
 
-@Entity(tableName = "focus_sessions")
+@Entity(
+    tableName = "focus_sessions",
+    indices = [
+        Index(value = ["state", "startedAtEpochMs"]),
+        Index(value = ["startedAtEpochMs"]),
+    ],
+)
 data class FocusSessionEntity(
     @PrimaryKey val id: String,
     val modeType: String,

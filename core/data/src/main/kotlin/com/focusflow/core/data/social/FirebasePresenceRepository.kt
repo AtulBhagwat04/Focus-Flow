@@ -86,13 +86,13 @@ class FirebasePresenceRepository @Inject constructor(
                 }
                 val stateName = snapshot.child("state").getValue(String::class.java) ?: PresenceState.OFFLINE.name
                 val state = runCatching { PresenceState.valueOf(stateName) }.getOrDefault(PresenceState.OFFLINE)
+                val rawRemaining = snapshot.child("sessionRemainingSeconds").getValue(Long::class.java) ?: 0L
                 val presence = UserPresence(
                     userId = userId,
                     displayName = snapshot.child("displayName").getValue(String::class.java) ?: "Member",
                     state = state,
                     subjectTag = snapshot.child("subjectTag").getValue(String::class.java),
-                    sessionRemainingSeconds = (snapshot.child("sessionRemainingSeconds").getValue(Long::class.java) ?: 0L)
-                        .coerceIn(0L, MAX_REMAINING_SECONDS),
+                    sessionRemainingSeconds = rawRemaining.coerceIn(0L, MAX_REMAINING_SECONDS),
                     lastSeenTimestamp = (snapshot.child("lastSeenTimestamp").getValue(Long::class.java) ?: 0L)
                         .coerceAtLeast(0L),
                     isIncognito = snapshot.child("isIncognito").getValue(Boolean::class.java) ?: false,

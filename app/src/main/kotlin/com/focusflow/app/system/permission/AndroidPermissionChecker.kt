@@ -3,7 +3,7 @@
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
@@ -63,19 +63,10 @@ class AndroidPermissionChecker @Inject constructor(
                 action = Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 dataUriString = "package:${context.packageName}",
             )
-            AppPermission.NOTIFICATIONS -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    SettingIntentSpec(
-                        action = Settings.ACTION_APP_NOTIFICATION_SETTINGS,
-                        extras = mapOf(Settings.EXTRA_APP_PACKAGE to context.packageName),
-                    )
-                } else {
-                    SettingIntentSpec(
-                        action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        dataUriString = "package:${context.packageName}",
-                    )
-                }
-            }
+            AppPermission.NOTIFICATIONS -> SettingIntentSpec(
+                action = Settings.ACTION_APP_NOTIFICATION_SETTINGS,
+                extras = mapOf(Settings.EXTRA_APP_PACKAGE to context.packageName),
+            )
             AppPermission.BATTERY_OPTIMIZATION -> SettingIntentSpec(
                 action = Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
             )
@@ -94,7 +85,7 @@ class AndroidPermissionChecker @Inject constructor(
      */
     fun createSettingIntent(permission: AppPermission): Intent {
         val spec = buildSettingIntentSpec(permission)
-        val uri = spec.dataUriString?.let(Uri::parse)
+        val uri = spec.dataUriString?.toUri()
         return Intent(spec.action, uri).apply {
             spec.extras.forEach { (key, value) -> putExtra(key, value) }
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -107,7 +98,7 @@ class AndroidPermissionChecker @Inject constructor(
     fun createAppDetailsIntent(): Intent {
         return Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:${context.packageName}"),
+            "package:${context.packageName}".toUri(),
         ).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }

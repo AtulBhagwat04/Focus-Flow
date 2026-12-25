@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="limits_screen_title">App Blocking &amp; Limits</string>
+    <string name="limits_cd_search_apps">Search installed apps</string>
+    <string name="limits_cd_close_search">Close search</string>
+    <string name="limits_cd_clear_search">Clear search</string>
+    <string name="limits_search_placeholder">Search installed apps…</string>
+    <string name="limits_metric_apps_found">Apps found</string>
+    <string name="limits_metric_blocked_in_focus">Blocked in focus</string>
+    <string name="limits_metric_safe_listed">Safe listed</string>
+    <string name="limits_tab_block_and_limit">Block &amp; Limit</string>
+    <string name="limits_tab_advanced_blocking">Advanced Blocking</string>
+    <string name="limits_empty_search_title">No matching apps found</string>
+    <string name="limits_empty_search_subtitle">Try checking the spelling or search with a different keyword.</string>
+    <string name="limits_empty_loading_title">Loading installed apps…</string>
+    <string name="limits_empty_loading_subtitle">Retrieving launcher applications on this device.</string>
+
+    <!-- Accessibility disclosure dialog -->
+    <string name="limits_disclosure_title">Accessibility Disclosure</string>
+    <string name="limits_disclosure_subtitle">Privacy &amp; Feed Detection</string>
+    <string name="limits_disclosure_intro">To enable Shorts &amp; Reels blocking and YouTube Study Mode, FocusFlow needs the Accessibility service.</string>
+    <string name="limits_disclosure_what_heading">What FocusFlow does:</string>
+    <string name="limits_disclosure_bullet_shorts">Detects when short-form video players (YouTube Shorts, Instagram Reels) open and navigates back to protect your focus.</string>
+    <string name="limits_disclosure_bullet_study">Checks YouTube channel names in Study Mode to permit approved educational creators.</string>
+    <string name="limits_disclosure_privacy_heading">Privacy Guarantee:</string>
+    <string name="limits_disclosure_bullet_no_logging">No personal messages, keystrokes, passwords, or browsing data are ever logged or sent anywhere.</string>
+    <string name="limits_disclosure_bullet_local">Operates 100% locally on your device.</string>
+    <string name="limits_disclosure_open_settings">Open Settings</string>
+    <string name="limits_disclosure_not_now">Not Now</string>
+</resources>

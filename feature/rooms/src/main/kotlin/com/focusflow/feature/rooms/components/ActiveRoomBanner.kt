@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -29,10 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.focusflow.core.domain.social.model.FocusRoom
 import com.focusflow.core.domain.social.model.RoomParticipant
+import com.focusflow.feature.rooms.R
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,14 +59,14 @@ fun ActiveRoomBanner(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "You are inside: ${room.name}",
+                        text = stringResource(R.string.rooms_active_inside, room.name),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${room.subjectTag} • ${room.targetDurationMinutes} min session",
+                        text = stringResource(R.string.rooms_active_meta, room.subjectTag, room.targetDurationMinutes),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     )
@@ -72,8 +74,8 @@ fun ActiveRoomBanner(
 
                 IconButton(onClick = onLeaveClicked) {
                     Icon(
-                        imageVector = Icons.Default.ExitToApp,
-                        contentDescription = "Leave Room",
+                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                        contentDescription = stringResource(R.string.rooms_cd_leave_room),
                         tint = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -82,7 +84,7 @@ fun ActiveRoomBanner(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Live Focusers (${participants.size.coerceAtLeast(1)}):",
+                text = stringResource(R.string.rooms_active_live_focusers, participants.size.coerceAtLeast(1)),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -95,7 +97,7 @@ fun ActiveRoomBanner(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (participants.isEmpty()) {
-                    ParticipantChip(name = "You (Focusing)")
+                    ParticipantChip(name = stringResource(R.string.rooms_participant_you))
                 } else {
                     participants.forEach { participant ->
                         ParticipantChip(name = participant.displayName)

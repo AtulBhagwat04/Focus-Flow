@@ -30,11 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.focusflow.core.designsystem.theme.FocusForestGreenDeep
 import com.focusflow.core.designsystem.theme.OutfitFontFamily
 import com.focusflow.core.domain.social.model.FocusRoom
+import com.focusflow.feature.rooms.R
 
 @Composable
 fun RoomCard(
@@ -66,7 +68,7 @@ fun RoomCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.Default.Lock,
-                            contentDescription = "Private Room",
+                            contentDescription = stringResource(R.string.rooms_cd_private_room),
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.outline,
                         )
@@ -78,7 +80,7 @@ fun RoomCard(
                     color = MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Text(
-                        text = "${room.targetDurationMinutes}m",
+                        text = stringResource(R.string.rooms_duration_short, room.targetDurationMinutes),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -105,7 +107,7 @@ fun RoomCard(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = "Hosted by ${room.hostDisplayName}",
+                    text = stringResource(R.string.rooms_hosted_by, room.hostDisplayName),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -127,7 +129,7 @@ fun RoomCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "${room.participantCount} focusing live",
+                        text = stringResource(R.string.rooms_live_focusing, room.participantCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -143,7 +145,7 @@ fun RoomCard(
                     ),
                 ) {
                     Text(
-                        text = "Join Room",
+                        text = stringResource(R.string.rooms_join_room),
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.SemiBold,
                     )

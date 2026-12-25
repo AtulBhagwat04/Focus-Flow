@@ -235,7 +235,6 @@ fun FocusDialDisplay(
             val maxKnobRadiusPx = MAX_KNOB_RADIUS.toPx()
             val knobRadiusPx = animatedKnobRadiusDp.toPx()
             val knobBorderPx = (knobRadiusPx * 0.28f).coerceIn(2.dp.toPx(), 3.5.dp.toPx())
-            val innerDotRadiusPx = (knobRadiusPx * 0.24f).coerceIn(1.8.dp.toPx(), 3.dp.toPx())
 
             val arcPadding = strokeWidthPx / 2f + maxKnobRadiusPx + 4.dp.toPx()
             val arcSize = Size(

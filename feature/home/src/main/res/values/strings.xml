@@ -69,6 +69,7 @@
     <string name="home_action_tasks_sub">Plan your day</string>
     <string name="home_action_focus_mode_card">Focus Mode</string>
     <string name="home_action_focus_mode_sub">Deep work session</string>
+    <string name="home_action_rooms">Focus Rooms</string>
 
     <string name="home_weekly_title">Weekly Progress</string>
     <string name="home_weekly_view_details">View Details</string>

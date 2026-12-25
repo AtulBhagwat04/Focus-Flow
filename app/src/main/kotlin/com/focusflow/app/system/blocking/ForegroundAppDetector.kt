@@ -33,7 +33,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -143,7 +142,7 @@ class ForegroundAppDetector @Inject constructor(
                 }
             }
             launch {
-                screenStateReceiver.isScreenInteractive.distinctUntilChanged().collect {
+                screenStateReceiver.isScreenInteractive.collect {
                     reconcileMonitoringStateLocked()
                 }
             }
@@ -193,8 +192,10 @@ class ForegroundAppDetector @Inject constructor(
                 evaluateForegroundApp()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Error in foreground evaluation loop", e)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Permission revoked during foreground evaluation", e)
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Invalid state during foreground evaluation", e)
             }
             delay(DETECTOR_POLL_INTERVAL_MS)
         }
@@ -313,37 +314,40 @@ class ForegroundAppDetector @Inject constructor(
     }
 
     private fun getForegroundPackage(nowMs: Long): String? {
-        val manager = usageStatsManager ?: return null
-
-        try {
-            val usageEvents = manager.queryEvents(nowMs - USAGE_LOOKBACK_WINDOW_MS, nowMs)
-            if (usageEvents != null) {
-                var lastResumedPackage: String? = null
-                var lastResumedTime = 0L
-                val event = UsageEvents.Event()
-
-                while (usageEvents.hasNextEvent()) {
-                    usageEvents.getNextEvent(event)
-                    val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
-                            event.eventType == 1 // MOVE_TO_FOREGROUND
-                    } else {
-                        event.eventType == 1 // MOVE_TO_FOREGROUND
-                    }
-                    if (isResumed && event.timeStamp >= lastResumedTime) {
-                        lastResumedTime = event.timeStamp
-                        lastResumedPackage = event.packageName
-                    }
+        val manager = usageStatsManager
+        var resolvedPackage: String? = null
+        if (manager != null) {
+            try {
+                val usageEvents = manager.queryEvents(nowMs - USAGE_LOOKBACK_WINDOW_MS, nowMs)
+                if (usageEvents != null) {
+                    resolvedPackage = extractLastResumedPackage(usageEvents)
                 }
-
-                if (!lastResumedPackage.isNullOrBlank()) {
-                    return lastResumedPackage
-                }
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Usage access denied while querying foreground events", e)
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Failed to query usage events", e)
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to query usage events", e)
         }
+        return resolvedPackage
+    }
 
-        return null
+    private fun extractLastResumedPackage(usageEvents: UsageEvents): String? {
+        var lastResumedPackage: String? = null
+        var lastResumedTime = 0L
+        val event = UsageEvents.Event()
+        while (usageEvents.hasNextEvent()) {
+            usageEvents.getNextEvent(event)
+            val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                    event.eventType == 1 // MOVE_TO_FOREGROUND
+            } else {
+                event.eventType == 1 // MOVE_TO_FOREGROUND
+            }
+            if (isResumed && event.timeStamp >= lastResumedTime) {
+                lastResumedTime = event.timeStamp
+                lastResumedPackage = event.packageName
+            }
+        }
+        return lastResumedPackage?.takeIf { it.isNotBlank() }
     }
 }

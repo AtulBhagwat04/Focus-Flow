@@ -17,7 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.focusflow.feature.rooms.R
 
 @Composable
 fun NoChatNoticeCard(modifier: Modifier = Modifier) {
@@ -40,12 +42,12 @@ fun NoChatNoticeCard(modifier: Modifier = Modifier) {
             Spacer(modifier = Modifier.width(10.dp))
             Column {
                 Text(
-                    text = "Silent & Distraction-Free",
+                    text = stringResource(R.string.rooms_no_chat_title),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "Rooms show live focus presence and shared timers without text chat or social feeds.",
+                    text = stringResource(R.string.rooms_no_chat_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

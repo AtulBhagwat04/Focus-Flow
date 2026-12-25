@@ -30,21 +30,19 @@ data class BlockSchedule(
      * schedule that started on the previous calendar day.
      */
     fun isActiveAt(dayOfWeek: Int, minuteOfDay: Int): Boolean {
-        if (!isEnabled) return false
-        if (dayOfWeek !in FIRST_DAY_OF_WEEK..LAST_DAY_OF_WEEK) return false
-        if (minuteOfDay !in 0..MAX_MINUTE_OF_DAY) return false
-        if (startMinuteOfDay !in 0..MAX_MINUTE_OF_DAY || endMinuteOfDay !in 0..MAX_MINUTE_OF_DAY) return false
+        val validInputs = isEnabled &&
+            dayOfWeek in FIRST_DAY_OF_WEEK..LAST_DAY_OF_WEEK &&
+            minuteOfDay in 0..MAX_MINUTE_OF_DAY &&
+            startMinuteOfDay in 0..MAX_MINUTE_OF_DAY &&
+            endMinuteOfDay in 0..MAX_MINUTE_OF_DAY
+        if (!validInputs || startMinuteOfDay == endMinuteOfDay) return false
 
-        return when {
-            startMinuteOfDay == endMinuteOfDay -> false
-            startMinuteOfDay < endMinuteOfDay -> {
-                daysOfWeek.contains(dayOfWeek) && minuteOfDay in startMinuteOfDay until endMinuteOfDay
-            }
-            else -> {
-                val previousDay = if (dayOfWeek == FIRST_DAY_OF_WEEK) LAST_DAY_OF_WEEK else dayOfWeek - 1
-                (daysOfWeek.contains(dayOfWeek) && minuteOfDay >= startMinuteOfDay) ||
-                    (daysOfWeek.contains(previousDay) && minuteOfDay < endMinuteOfDay)
-            }
+        return if (startMinuteOfDay < endMinuteOfDay) {
+            daysOfWeek.contains(dayOfWeek) && minuteOfDay in startMinuteOfDay until endMinuteOfDay
+        } else {
+            val previousDay = if (dayOfWeek == FIRST_DAY_OF_WEEK) LAST_DAY_OF_WEEK else dayOfWeek - 1
+            (daysOfWeek.contains(dayOfWeek) && minuteOfDay >= startMinuteOfDay) ||
+                (daysOfWeek.contains(previousDay) && minuteOfDay < endMinuteOfDay)
         }
     }
 }

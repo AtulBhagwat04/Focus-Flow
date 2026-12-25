@@ -50,6 +50,7 @@
     <string name="timer_sound_desc_coffee_shop">Warm cafe ambience</string>
 
     <!-- Permission dialogs & banners -->
+    <string name="timer_permission_banner_cd">Permissions missing: tap to configure app blocking permissions</string>
     <string name="timer_permission_banner_title">Permissions Needed</string>
     <string name="timer_permission_banner_subtitle">Required to block apps</string>
     <string name="timer_permission_banner_action">Enable</string>

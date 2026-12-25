@@ -26,9 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.focusflow.core.designsystem.theme.OutfitFontFamily
+import com.focusflow.feature.rooms.R
 
 @Composable
 fun CreateRoomDialog(
@@ -48,7 +50,7 @@ fun CreateRoomDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Host a Focus Room",
+                text = stringResource(R.string.rooms_create_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -58,8 +60,8 @@ fun CreateRoomDialog(
                 OutlinedTextField(
                     value = roomName,
                     onValueChange = { roomName = it },
-                    label = { Text("Room Name") },
-                    placeholder = { Text("e.g. Late Night Study") },
+                    label = { Text(stringResource(R.string.rooms_create_name_label)) },
+                    placeholder = { Text(stringResource(R.string.rooms_create_name_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -67,7 +69,7 @@ fun CreateRoomDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Subject Tag",
+                    text = stringResource(R.string.rooms_create_tag_label),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -88,7 +90,7 @@ fun CreateRoomDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Session Duration",
+                    text = stringResource(R.string.rooms_create_duration_label),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -120,7 +122,7 @@ fun CreateRoomDialog(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Private Room (gated by passcode)",
+                        text = stringResource(R.string.rooms_create_private_toggle),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -130,8 +132,8 @@ fun CreateRoomDialog(
                     OutlinedTextField(
                         value = accessCode,
                         onValueChange = { accessCode = it },
-                        label = { Text("Room Passcode") },
-                        placeholder = { Text("e.g. 1234") },
+                        label = { Text(stringResource(R.string.rooms_create_passcode_label)) },
+                        placeholder = { Text(stringResource(R.string.rooms_create_passcode_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -153,7 +155,7 @@ fun CreateRoomDialog(
                 enabled = roomName.isNotBlank() && (!isPrivate || accessCode.isNotBlank()),
             ) {
                 Text(
-                    text = "Create Room",
+                    text = stringResource(R.string.rooms_create_confirm),
                     fontFamily = OutfitFontFamily,
                     fontWeight = FontWeight.Bold,
                 )
@@ -165,7 +167,7 @@ fun CreateRoomDialog(
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
             ) {
                 Text(
-                    text = "Cancel",
+                    text = stringResource(R.string.rooms_action_cancel),
                     fontFamily = OutfitFontFamily,
                 )
             }

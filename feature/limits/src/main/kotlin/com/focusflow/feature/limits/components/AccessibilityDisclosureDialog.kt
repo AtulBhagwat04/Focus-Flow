@@ -28,9 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focusflow.feature.limits.R
 import com.focusflow.core.designsystem.theme.FocusCardBorder
 import com.focusflow.core.designsystem.theme.FocusDarkText
 import com.focusflow.core.designsystem.theme.FocusForestGreen
@@ -72,13 +74,13 @@ fun AccessibilityDisclosureDialog(
 
                 Column {
                     Text(
-                        text = "Accessibility Disclosure",
+                        text = stringResource(R.string.limits_disclosure_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = FocusDarkText,
                     )
                     Text(
-                        text = "Privacy & Feed Detection",
+                        text = stringResource(R.string.limits_disclosure_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = FocusMutedText,
                     )
@@ -88,7 +90,7 @@ fun AccessibilityDisclosureDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "To enable Shorts & Reels blocking and YouTube Study Mode, FocusFlow needs the Accessibility service.",
+                    text = stringResource(R.string.limits_disclosure_intro),
                     style = MaterialTheme.typography.bodySmall,
                     color = FocusDarkText,
                 )
@@ -98,26 +100,26 @@ fun AccessibilityDisclosureDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "What FocusFlow does:",
+                    text = stringResource(R.string.limits_disclosure_what_heading),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = FocusForestGreenDeep,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                DisclosureBullet(text = "Detects when short-form video players (YouTube Shorts, Instagram Reels) open and navigates back to protect your focus.")
-                DisclosureBullet(text = "Checks YouTube channel names in Study Mode to permit approved educational creators.")
+                DisclosureBullet(text = stringResource(R.string.limits_disclosure_bullet_shorts))
+                DisclosureBullet(text = stringResource(R.string.limits_disclosure_bullet_study))
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "Privacy Guarantee:",
+                    text = stringResource(R.string.limits_disclosure_privacy_heading),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = FocusForestGreenDeep,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                DisclosureBullet(text = "No personal messages, keystrokes, passwords, or browsing data are ever logged or sent anywhere.")
-                DisclosureBullet(text = "Operates 100% locally on your device.")
+                DisclosureBullet(text = stringResource(R.string.limits_disclosure_bullet_no_logging))
+                DisclosureBullet(text = stringResource(R.string.limits_disclosure_bullet_local))
             }
         },
         confirmButton = {
@@ -131,7 +133,7 @@ fun AccessibilityDisclosureDialog(
                 ),
             ) {
                 Text(
-                    text = "Open Settings",
+                    text = stringResource(R.string.limits_disclosure_open_settings),
                     fontFamily = OutfitFontFamily,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -144,7 +146,7 @@ fun AccessibilityDisclosureDialog(
                 colors = ButtonDefaults.textButtonColors(contentColor = FocusMutedText),
             ) {
                 Text(
-                    text = "Not Now",
+                    text = stringResource(R.string.limits_disclosure_not_now),
                     fontFamily = OutfitFontFamily,
                     fontWeight = FontWeight.Medium,
                 )

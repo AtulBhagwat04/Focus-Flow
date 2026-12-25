@@ -31,39 +31,40 @@ data class FocusSession(
         currentEpochMs: Long,
         currentElapsedMs: Long? = null,
     ): Long {
-        if (state == SessionState.COMPLETED || state == SessionState.ABORTED) {
-            if (accumulatedElapsedBeforeCurrentRunMs > 0L) {
-                return accumulatedElapsedBeforeCurrentRunMs.coerceAtLeast(0L)
+        val rawElapsedMs = when (state) {
+            SessionState.COMPLETED, SessionState.ABORTED -> {
+                if (accumulatedElapsedBeforeCurrentRunMs > 0L) {
+                    accumulatedElapsedBeforeCurrentRunMs
+                } else {
+                    val endEpoch = completedAtEpochMs ?: currentEpochMs
+                    endEpoch - startedAtEpochMs - totalPausedDurationMs
+                }
             }
-            val endEpoch = completedAtEpochMs ?: currentEpochMs
-            return (endEpoch - startedAtEpochMs - totalPausedDurationMs).coerceAtLeast(0L)
-        }
-
-        if (state == SessionState.PAUSED) {
-            if (startedAtElapsedMs != null || accumulatedElapsedBeforeCurrentRunMs > 0L) {
-                return accumulatedElapsedBeforeCurrentRunMs.coerceAtLeast(0L)
+            SessionState.PAUSED -> {
+                if (startedAtElapsedMs != null || accumulatedElapsedBeforeCurrentRunMs > 0L) {
+                    accumulatedElapsedBeforeCurrentRunMs
+                } else {
+                    val pauseEpoch = pausedAtEpochMs ?: currentEpochMs
+                    pauseEpoch - startedAtEpochMs - totalPausedDurationMs
+                }
             }
-            val pauseEpoch = pausedAtEpochMs ?: currentEpochMs
-            return (pauseEpoch - startedAtEpochMs - totalPausedDurationMs).coerceAtLeast(0L)
-        }
-
-        if (state == SessionState.IDLE) return 0L
-
-        // RUNNING
-        val monotonicStart = startedAtElapsedMs
-        if (monotonicStart != null && currentElapsedMs != null) {
-            if (currentElapsedMs >= monotonicStart) {
-                return (accumulatedElapsedBeforeCurrentRunMs + (currentElapsedMs - monotonicStart))
-                    .coerceAtLeast(0L)
+            SessionState.IDLE -> 0L
+            SessionState.RUNNING -> {
+                val monotonicStart = startedAtElapsedMs
+                if (monotonicStart != null && currentElapsedMs != null) {
+                    if (currentElapsedMs >= monotonicStart) {
+                        accumulatedElapsedBeforeCurrentRunMs + (currentElapsedMs - monotonicStart)
+                    } else {
+                        // currentElapsedMs < monotonicStart indicates a device reboot occurred; fall back safely
+                        (currentEpochMs - startedAtEpochMs - totalPausedDurationMs)
+                            .coerceAtLeast(accumulatedElapsedBeforeCurrentRunMs)
+                    }
+                } else {
+                    (currentEpochMs - startedAtEpochMs) - totalPausedDurationMs
+                }
             }
-            // currentElapsedMs < monotonicStart indicates a device reboot occurred; fall back safely
-            val wallFallback = (currentEpochMs - startedAtEpochMs - totalPausedDurationMs)
-                .coerceAtLeast(accumulatedElapsedBeforeCurrentRunMs)
-            return wallFallback.coerceAtLeast(0L)
         }
-
-        val grossDuration = currentEpochMs - startedAtEpochMs
-        return (grossDuration - totalPausedDurationMs).coerceAtLeast(0L)
+        return rawElapsedMs.coerceAtLeast(0L)
     }
 
     /**

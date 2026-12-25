@@ -42,8 +42,8 @@ import com.focusflow.core.data.local.entity.UserEssentialAppEntity
         StudyChannelEntity::class,
         TaskEntity::class,
     ],
-    version = 7,
-    exportSchema = false,
+    version = 8,
+    exportSchema = true,
 )
 abstract class FocusFlowDatabase : RoomDatabase() {
     abstract fun focusSessionDao(): FocusSessionDao

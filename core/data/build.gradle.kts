@@ -20,6 +20,10 @@ android {
     kotlin { jvmToolchain(17) }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     coreLibraryDesugaring(libs.android.desugar)
 

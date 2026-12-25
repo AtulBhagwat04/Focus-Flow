@@ -24,6 +24,8 @@ data class TimerUiState(
     /** True = Strict Focus Mode (stay only in FocusFlow). False = Selective (only chosen apps blocked). */
     val isStrictFocusModeEnabled: Boolean = false,
     val blockedAppsCount: Int = 0,
+    val hasOverlayPermission: Boolean = true,
+    val hasUsageAccessPermission: Boolean = true,
     val quote: String = "A focused mind\nbuilds a better tomorrow.",
 ) {
     val isActive: Boolean

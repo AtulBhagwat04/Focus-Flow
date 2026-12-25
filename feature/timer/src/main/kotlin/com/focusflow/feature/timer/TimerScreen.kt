@@ -1,9 +1,6 @@
 package com.focusflow.feature.timer
 
-import android.app.AppOpsManager
 import android.net.Uri
-import android.os.Build
-import android.os.Process
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -147,6 +144,7 @@ fun TimerScreen(
         ),
         onNavigateToLimits = onNavigateToLimits,
         onNavigateToSettings = onNavigateToSettings,
+        onRefreshPermissions = viewModel::refreshPermissions,
         modifier = modifier,
     )
 }
@@ -158,6 +156,7 @@ fun TimerScreenContent(
     modifier: Modifier = Modifier,
     onNavigateToLimits: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
+    onRefreshPermissions: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var showCustomDurationDialog by remember { mutableStateOf(false) }
@@ -166,15 +165,12 @@ fun TimerScreenContent(
     var showPermissionDialog by remember { mutableStateOf(false) }
     var showNoAppsSelectedDialog by remember { mutableStateOf(false) }
 
-    // Reactive permission state: re-evaluated every time the screen comes back to the foreground
-    // (e.g. user returns from system Settings after granting a permission).
-    var canDrawOverlay by remember { mutableStateOf(checkOverlayPermission(context)) }
-    var hasUsageAccess by remember { mutableStateOf(checkUsageAccessPermission(context)) }
+    val canDrawOverlay = uiState.hasOverlayPermission
+    val hasUsageAccess = uiState.hasUsageAccessPermission
     val hasBlockingPermissions = canDrawOverlay && hasUsageAccess
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        canDrawOverlay = checkOverlayPermission(context)
-        hasUsageAccess = checkUsageAccessPermission(context)
+        onRefreshPermissions()
     }
 
     // Helper: open the system "Display over other apps" settings for this app.
@@ -678,23 +674,6 @@ fun TimerScreenContent(
     }
 }
 
-private fun checkOverlayPermission(context: android.content.Context): Boolean =
-    Settings.canDrawOverlays(context)
-
-private fun checkUsageAccessPermission(context: android.content.Context): Boolean {
-    val appOps = context.getSystemService(android.content.Context.APP_OPS_SERVICE) as? AppOpsManager
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        appOps?.unsafeCheckOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
-        ) == AppOpsManager.MODE_ALLOWED
-    } else {
-        @Suppress("DEPRECATION")
-        appOps?.checkOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
-        ) == AppOpsManager.MODE_ALLOWED
-    }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Subcomponents
 // ─────────────────────────────────────────────────────────────────────────────
@@ -708,6 +687,7 @@ private fun PermissionWarningBanner(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val bannerCd = stringResource(R.string.timer_permission_banner_cd)
     val bannerInteraction = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
@@ -721,7 +701,7 @@ private fun PermissionWarningBanner(
             )
             .semantics {
                 role = Role.Button
-                contentDescription = "Permissions missing: tap to configure app blocking permissions"
+                contentDescription = bannerCd
             },
         shape = RoundedCornerShape(14.dp),
         color = Color(0xFFFFF8E7),
@@ -894,6 +874,7 @@ private fun TimerActionButtons(
             !uiState.isActive -> {
                 // Wide Primary Pill: "▶ Start Focus"
                 val startInteraction = remember { MutableInteractionSource() }
+                val startLabel = stringResource(R.string.timer_start_focus)
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -908,12 +889,12 @@ private fun TimerActionButtons(
                         .clickable(
                             indication = ripple(bounded = true),
                             interactionSource = startInteraction,
-                            onClickLabel = stringResource(R.string.timer_start_focus),
+                            onClickLabel = startLabel,
                             onClick = callbacks.onStartClicked,
                         )
                         .semantics {
                             role = Role.Button
-                            contentDescription = "Start Focus"
+                            contentDescription = startLabel
                         },
                     shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
                     color = FocusForestGreenDeep,

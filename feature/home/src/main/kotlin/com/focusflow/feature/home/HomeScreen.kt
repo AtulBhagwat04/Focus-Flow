@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material3.AlertDialog
@@ -140,6 +141,7 @@ fun HomeScreen(
     onNavigateToProfile: () -> Unit = {},
     onNavigateToStats: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
+    onNavigateToRooms: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -151,6 +153,7 @@ fun HomeScreen(
         onNavigateToProfile = onNavigateToProfile,
         onNavigateToStats = onNavigateToStats,
         onNavigateToTasks = onNavigateToTasks,
+        onNavigateToRooms = onNavigateToRooms,
         onSelectDuration = viewModel::selectDuration,
         onSelectMode = viewModel::selectMode,
         onStartFocus = {
@@ -179,6 +182,7 @@ fun HomeScreenContent(
     onNavigateToProfile: () -> Unit = {},
     onNavigateToStats: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
+    onNavigateToRooms: () -> Unit = {},
     onSelectDuration: (Int) -> Unit = {},
     onSelectMode: (FocusMode) -> Unit = {},
     onStartFocus: () -> Unit = {},
@@ -268,6 +272,7 @@ fun HomeScreenContent(
                     onNavigateToLimits = onNavigateToLimits,
                     onNavigateToStats = onNavigateToStats,
                     onNavigateToTasks = onNavigateToTasks,
+                    onNavigateToRooms = onNavigateToRooms,
                     onFocusModeClicked = { showFocusModeDialog = true },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -988,6 +993,7 @@ private fun QuickActionsSection(
     onNavigateToLimits: () -> Unit,
     onNavigateToStats: () -> Unit,
     onNavigateToTasks: () -> Unit,
+    onNavigateToRooms: () -> Unit,
     onFocusModeClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1070,6 +1076,22 @@ private fun QuickActionsSection(
                     )
                 },
                 onClick = onFocusModeClicked,
+            )
+
+            QuickActionPill(
+                title = stringResource(R.string.home_action_rooms),
+                containerColor = FocusInfoContainer.copy(alpha = 0.6f),
+                borderColor = FocusInfoBorder,
+                iconBadgeBg = FocusInfoContainer,
+                iconContent = {
+                    Icon(
+                        imageVector = Icons.Outlined.Groups,
+                        contentDescription = null,
+                        tint = FocusInfo,
+                        modifier = Modifier.size(15.dp),
+                    )
+                },
+                onClick = onNavigateToRooms,
             )
         }
     }

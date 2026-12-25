@@ -53,6 +53,79 @@ internal data class AggregatedDayUsage(
  */
 internal object UsageEventAggregator {
 
+    private class WindowAccumulator(
+        private val windowStartMs: Long,
+        private val windowEndMs: Long,
+    ) {
+        val durations = mutableMapOf<String, Long>()
+        val launches = mutableMapOf<String, Int>()
+        val lastUsed = mutableMapOf<String, Long>()
+        val activeStartByPkg = mutableMapOf<String, Long>()
+        var rawUnlockSignals = 0
+
+        fun process(record: UsageEventRecord) {
+            when (record.kind) {
+                AppEventKind.KEYGUARD_HIDDEN,
+                AppEventKind.SCREEN_INTERACTIVE -> {
+                    if (record.timestampMs in windowStartMs..windowEndMs) {
+                        rawUnlockSignals++
+                    }
+                }
+                AppEventKind.RESUMED -> onResumed(record)
+                AppEventKind.PAUSED -> onPaused(record)
+            }
+        }
+
+        private fun onResumed(record: UsageEventRecord) {
+            val pkg = record.packageName?.takeIf { it.isNotBlank() } ?: return
+            val clampedTs = record.timestampMs.coerceIn(windowStartMs, windowEndMs)
+            if (!activeStartByPkg.containsKey(pkg)) {
+                activeStartByPkg[pkg] = clampedTs
+                if (record.timestampMs in windowStartMs..windowEndMs) {
+                    launches[pkg] = (launches[pkg] ?: 0) + 1
+                }
+            }
+            lastUsed[pkg] = maxOf(lastUsed[pkg] ?: 0L, clampedTs)
+        }
+
+        private fun onPaused(record: UsageEventRecord) {
+            val pkg = record.packageName?.takeIf { it.isNotBlank() } ?: return
+            val clampedTs = record.timestampMs.coerceIn(windowStartMs, windowEndMs)
+            val startedAt = activeStartByPkg.remove(pkg)
+            if (startedAt != null && clampedTs > startedAt) {
+                durations[pkg] = (durations[pkg] ?: 0L) + (clampedTs - startedAt)
+            } else if (startedAt == null && record.timestampMs > windowStartMs && durations[pkg] == null) {
+                // App was already in foreground across windowStartMs boundary before first event
+                durations[pkg] = (clampedTs - windowStartMs).coerceAtLeast(0L)
+            }
+            lastUsed[pkg] = maxOf(lastUsed[pkg] ?: 0L, clampedTs)
+        }
+
+        fun closeRemaining(): AggregatedDayUsage {
+            for ((pkg, startedAt) in activeStartByPkg) {
+                if (windowEndMs > startedAt) {
+                    durations[pkg] = (durations[pkg] ?: 0L) + (windowEndMs - startedAt)
+                    lastUsed[pkg] = maxOf(lastUsed[pkg] ?: 0L, windowEndMs)
+                }
+            }
+            val allPackages = durations.keys + launches.keys + lastUsed.keys
+            val merged = buildMap {
+                for (pkg in allPackages) {
+                    val fgMs = (durations[pkg] ?: 0L).coerceAtLeast(0L)
+                    val count = (launches[pkg] ?: 0).coerceAtLeast(0)
+                    val last = (lastUsed[pkg] ?: 0L).coerceAtLeast(0L)
+                    if (fgMs > 0L || count > 0) {
+                        put(pkg, PackageUsageStatsRaw(foregroundMs = fgMs, launchCount = count, lastTimeUsedMs = last))
+                    }
+                }
+            }
+            return AggregatedDayUsage(
+                unlockCount = (rawUnlockSignals / 2).coerceAtLeast(0),
+                packages = merged,
+            )
+        }
+    }
+
     fun aggregateWindow(
         events: List<UsageEventRecord>,
         windowStartMs: Long,
@@ -61,72 +134,9 @@ internal object UsageEventAggregator {
         if (windowEndMs <= windowStartMs) {
             return AggregatedDayUsage(unlockCount = 0, packages = emptyMap())
         }
-
-        val durations = mutableMapOf<String, Long>()
-        val launches = mutableMapOf<String, Int>()
-        val lastUsed = mutableMapOf<String, Long>()
-        val activeStartByPkg = mutableMapOf<String, Long>()
-        var rawUnlockSignals = 0
-
-        for (record in events.sortedBy { it.timestampMs }) {
-            val ts = record.timestampMs
-            when (record.kind) {
-                AppEventKind.KEYGUARD_HIDDEN,
-                AppEventKind.SCREEN_INTERACTIVE -> {
-                    if (ts in windowStartMs..windowEndMs) {
-                        rawUnlockSignals++
-                    }
-                }
-                AppEventKind.RESUMED -> {
-                    val pkg = record.packageName?.takeIf { it.isNotBlank() } ?: continue
-                    val clampedTs = ts.coerceIn(windowStartMs, windowEndMs)
-                    if (!activeStartByPkg.containsKey(pkg)) {
-                        activeStartByPkg[pkg] = clampedTs
-                        if (ts in windowStartMs..windowEndMs) {
-                            launches[pkg] = (launches[pkg] ?: 0) + 1
-                        }
-                    }
-                    lastUsed[pkg] = maxOf(lastUsed[pkg] ?: 0L, clampedTs)
-                }
-                AppEventKind.PAUSED -> {
-                    val pkg = record.packageName?.takeIf { it.isNotBlank() } ?: continue
-                    val clampedTs = ts.coerceIn(windowStartMs, windowEndMs)
-                    val startedAt = activeStartByPkg.remove(pkg)
-                    if (startedAt != null && clampedTs > startedAt) {
-                        durations[pkg] = (durations[pkg] ?: 0L) + (clampedTs - startedAt)
-                    } else if (startedAt == null && ts > windowStartMs && durations[pkg] == null) {
-                        // App was already in foreground across windowStartMs boundary before first event
-                        durations[pkg] = (clampedTs - windowStartMs).coerceAtLeast(0L)
-                    }
-                    lastUsed[pkg] = maxOf(lastUsed[pkg] ?: 0L, clampedTs)
-                }
-            }
-        }
-
-        // Close still-active apps up to windowEndMs
-        for ((pkg, startedAt) in activeStartByPkg) {
-            if (windowEndMs > startedAt) {
-                durations[pkg] = (durations[pkg] ?: 0L) + (windowEndMs - startedAt)
-                lastUsed[pkg] = maxOf(lastUsed[pkg] ?: 0L, windowEndMs)
-            }
-        }
-
-        val allPackages = (durations.keys + launches.keys + lastUsed.keys)
-        val merged = buildMap {
-            for (pkg in allPackages) {
-                val fgMs = (durations[pkg] ?: 0L).coerceAtLeast(0L)
-                val count = (launches[pkg] ?: 0).coerceAtLeast(0)
-                val last = (lastUsed[pkg] ?: 0L).coerceAtLeast(0L)
-                if (fgMs > 0L || count > 0) {
-                    put(pkg, PackageUsageStatsRaw(foregroundMs = fgMs, launchCount = count, lastTimeUsedMs = last))
-                }
-            }
-        }
-
-        return AggregatedDayUsage(
-            unlockCount = (rawUnlockSignals / 2).coerceAtLeast(0),
-            packages = merged,
-        )
+        val acc = WindowAccumulator(windowStartMs, windowEndMs)
+        events.sortedBy { it.timestampMs }.forEach(acc::process)
+        return acc.closeRemaining()
     }
 }
 
@@ -202,51 +212,52 @@ class AndroidUsageStatsReader @Inject constructor(
      * Reads today's per-package foreground duration (ms) and launch count map for real-time limit enforcement.
      */
     fun readTodayPackageUsageMap(nowMs: Long = clock.now()): Map<String, Pair<Long, Int>> {
-        if (usageStatsManager == null) return emptyMap()
         val zoneId = ZoneId.systemDefault()
         val startOfDayMs = LocalDate.ofEpochDay(
             java.time.Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalDate().toEpochDay(),
         ).atStartOfDay(zoneId).toInstant().toEpochMilli()
-        if (nowMs <= startOfDayMs) return emptyMap()
-
-        val aggregated = queryAndAggregateWindow(startOfDayMs, nowMs)
-        return aggregated.packages.mapValues { (_, stats) ->
-            stats.foregroundMs to stats.launchCount
+        return if (usageStatsManager == null || nowMs <= startOfDayMs) {
+            emptyMap()
+        } else {
+            queryAndAggregateWindow(startOfDayMs, nowMs).packages.mapValues { (_, stats) ->
+                stats.foregroundMs to stats.launchCount
+            }
         }
     }
 
     private fun queryAndAggregateWindow(startMs: Long, endMs: Long): AggregatedDayUsage {
-        val manager = usageStatsManager ?: return AggregatedDayUsage(0, emptyMap())
-        val records = mutableListOf<UsageEventRecord>()
+        val manager = usageStatsManager
+        val events = manager?.let {
+            runCatching { it.queryEvents(startMs, endMs) }.getOrNull()
+        } ?: return AggregatedDayUsage(0, emptyMap())
 
-        try {
-            val events = manager.queryEvents(startMs, endMs) ?: return AggregatedDayUsage(0, emptyMap())
-            val event = UsageEvents.Event()
-            while (events.hasNextEvent()) {
-                events.getNextEvent(event)
-                val kind = mapEventType(event.eventType) ?: continue
+        val records = mutableListOf<UsageEventRecord>()
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            mapEventType(event.eventType)?.let { kind ->
                 records += UsageEventRecord(
                     packageName = event.packageName,
                     timestampMs = event.timeStamp,
                     kind = kind,
                 )
             }
-        } catch (_: Exception) {
-            return AggregatedDayUsage(0, emptyMap())
         }
-
         return UsageEventAggregator.aggregateWindow(records, startMs, endMs)
     }
 
     private fun mapEventType(eventType: Int): AppEventKind? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val qKind = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             when (eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> return AppEventKind.RESUMED
+                UsageEvents.Event.ACTIVITY_RESUMED -> AppEventKind.RESUMED
                 UsageEvents.Event.ACTIVITY_PAUSED,
-                UsageEvents.Event.ACTIVITY_STOPPED -> return AppEventKind.PAUSED
+                UsageEvents.Event.ACTIVITY_STOPPED -> AppEventKind.PAUSED
+                else -> null
             }
+        } else {
+            null
         }
-        return when (eventType) {
+        return qKind ?: when (eventType) {
             1 -> AppEventKind.RESUMED // MOVE_TO_FOREGROUND
             2 -> AppEventKind.PAUSED  // MOVE_TO_BACKGROUND
             UsageEvents.Event.KEYGUARD_HIDDEN -> AppEventKind.KEYGUARD_HIDDEN

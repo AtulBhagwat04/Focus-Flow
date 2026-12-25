@@ -1,9 +1,15 @@
 package com.focusflow.core.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "leaderboard_entries")
+@Entity(
+    tableName = "leaderboard_entries",
+    indices = [
+        Index(value = ["scope", "rank"]),
+    ],
+)
 data class LeaderboardEntryEntity(
     @PrimaryKey val id: String,
     val scope: String,

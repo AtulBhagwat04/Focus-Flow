@@ -30,7 +30,8 @@ detekt {
             "feature/timer/src/main/kotlin",
             "feature/stats/src/main/kotlin",
             "feature/limits/src/main/kotlin",
-            "feature/profile/src/main/kotlin"
+            "feature/profile/src/main/kotlin",
+            "feature/rooms/src/main/kotlin"
         )
     )
 }

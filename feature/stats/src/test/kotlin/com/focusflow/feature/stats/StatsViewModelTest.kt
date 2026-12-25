@@ -37,6 +37,7 @@ class StatsViewModelTest {
     private class FakeUsageStatsRepository : UsageStatsRepository {
         var lastStartEpochDay: Long? = null
         var lastEndEpochDay: Long? = null
+        val refreshedEpochDays = mutableListOf<Long>()
         val dailyStatsFlow = MutableStateFlow(
             DailyUsageStats(
                 epochDay = 19675L,
@@ -58,7 +59,11 @@ class StatsViewModelTest {
             return dailyStatsFlow
         }
 
-        override suspend fun refreshUsageForDay(epochDay: Long) {}
+        override suspend fun refreshUsageForDay(epochDay: Long) {
+            synchronized(refreshedEpochDays) {
+                refreshedEpochDays += epochDay
+            }
+        }
     }
 
     private class FakePermissionHealthRepository : PermissionHealthRepository {
@@ -216,5 +221,20 @@ class StatsViewModelTest {
         assertEquals("Weekly goal: 21h", state.goalLabel)
         assertEquals(3.0f, state.dailyGoalHours, 0.01f)
         assertEquals("3h", state.dailyGoalFormatted)
+    }
+
+    @Test
+    fun selectDayRange_whenSessionsEmpty_doesNotFabricate12PmBar_andDoesNotRefreshFutureDays() = runTest {
+        viewModel.onSelectRange(StatsTimeRange.DAY)
+        val state = viewModel.uiState.first { it.selectedRange == StatsTimeRange.DAY }
+
+        assertEquals(6, state.chartBars.size)
+        assertTrue(state.chartBars.all { it.hours == 0f })
+
+        val todayEpochDay = java.time.Instant.ofEpochMilli(fakeClock.now())
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+            .toEpochDay()
+        assertTrue(usageRepo.refreshedEpochDays.all { it <= todayEpochDay })
     }
 }

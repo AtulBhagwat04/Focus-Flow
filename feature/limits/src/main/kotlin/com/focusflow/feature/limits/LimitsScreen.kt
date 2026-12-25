@@ -69,7 +69,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.focusflow.feature.limits.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.focusflow.core.designsystem.component.FocusFlowActionButton
 import com.focusflow.core.designsystem.component.FocusFlowAppBar
@@ -261,7 +263,7 @@ private fun LimitsTopBar(
             titleContent = {
                 Column(verticalArrangement = Arrangement.Center) {
                     Text(
-                        text = "App Blocking & Limits",
+                        text = stringResource(R.string.limits_screen_title),
                         fontFamily = FontFamily.Serif,
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Bold,
@@ -275,7 +277,7 @@ private fun LimitsTopBar(
             actions = {
                 FocusFlowActionButton(
                     icon = Icons.Default.Search,
-                    contentDescription = "Search installed apps",
+                    contentDescription = stringResource(R.string.limits_cd_search_apps),
                     onClick = { onSearchToggled(true) },
                 )
             },
@@ -312,7 +314,7 @@ private fun LimitsSearchAppBar(
             ) {
                 FocusFlowBackButton(
                     onClick = onCloseSearch,
-                    contentDescription = "Close search",
+                    contentDescription = stringResource(R.string.limits_cd_close_search),
                 )
 
                 Spacer(modifier = Modifier.width(8.dp))
@@ -364,7 +366,7 @@ private fun LimitsSearchAppBar(
                                 ) {
                                     if (query.isEmpty()) {
                                         Text(
-                                            text = "Search installed apps...",
+                                            text = stringResource(R.string.limits_search_placeholder),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Normal,
                                             color = FocusMutedText.copy(alpha = 0.7f),
@@ -397,7 +399,7 @@ private fun LimitsSearchAppBar(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = "Clear search",
+                                        contentDescription = stringResource(R.string.limits_cd_clear_search),
                                         tint = FocusForestGreenDeep,
                                         modifier = Modifier.size(14.dp),
                                     )
@@ -433,7 +435,7 @@ private fun SummaryMetricsRow(
         ) {
             SummaryMetric(
                 count = totalCount.toString(),
-                label = "Apps found",
+                label = stringResource(R.string.limits_metric_apps_found),
                 color = Color(0xFF14291E),
             )
 
@@ -446,7 +448,7 @@ private fun SummaryMetricsRow(
 
             SummaryMetric(
                 count = blockedCount.toString(),
-                label = "Blocked in focus",
+                label = stringResource(R.string.limits_metric_blocked_in_focus),
                 color = Color(0xFF2E6B4D),
             )
 
@@ -459,7 +461,7 @@ private fun SummaryMetricsRow(
 
             SummaryMetric(
                 count = safeCount.toString(),
-                label = "Safe listed",
+                label = stringResource(R.string.limits_metric_safe_listed),
                 color = Color(0xFF14291E),
             )
         }
@@ -485,14 +487,14 @@ private fun RefinedSegmentedTabs(
         ) {
             PillTabItem(
                 selected = selectedTab == 0,
-                title = "Block & Limit",
+                title = stringResource(R.string.limits_tab_block_and_limit),
                 onClick = { onTabSelected(0) },
                 modifier = Modifier.weight(1f),
             )
 
             PillTabItem(
                 selected = selectedTab == 1,
-                title = "Advanced Blocking",
+                title = stringResource(R.string.limits_tab_advanced_blocking),
                 onClick = { onTabSelected(1) },
                 modifier = Modifier.weight(1f),
             )
@@ -564,7 +566,9 @@ private fun EmptyAppsState(searchQuery: String) {
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = if (searchQuery.isNotBlank()) "No matching apps found" else "Loading installed apps...",
+                text = stringResource(
+                    if (searchQuery.isNotBlank()) R.string.limits_empty_search_title else R.string.limits_empty_loading_title,
+                ),
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold,
                 fontSize = 17.sp,
@@ -574,11 +578,13 @@ private fun EmptyAppsState(searchQuery: String) {
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = if (searchQuery.isNotBlank()) {
-                    "Try checking the spelling or search with a different keyword."
-                } else {
-                    "Retrieving launcher applications on this device."
-                },
+                text = stringResource(
+                    if (searchQuery.isNotBlank()) {
+                        R.string.limits_empty_search_subtitle
+                    } else {
+                        R.string.limits_empty_loading_subtitle
+                    },
+                ),
                 fontSize = 13.sp,
                 color = FocusMutedText,
                 textAlign = TextAlign.Center,

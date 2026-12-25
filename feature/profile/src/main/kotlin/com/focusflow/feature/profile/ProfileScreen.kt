@@ -117,7 +117,6 @@ private val ChevronTint = FocusMutedText
 private val DividerColor = FocusDivider
 private val AvatarBadgeBg = FocusForestMintBadge
 private val AvatarRingTrackColor = FocusCardBorder
-private val FallbackScreenBg = Color(0xFFE8EFE9)
 private val StatDividerColor = FocusDivider
 
 @Composable
@@ -126,6 +125,7 @@ fun ProfileScreen(
     onBack: (() -> Unit)? = null,
     onNavigateToLimits: () -> Unit = {},
     onNavigateToPermissionHealth: () -> Unit = {},
+    onNavigateToRooms: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -150,6 +150,7 @@ fun ProfileScreen(
             onDeleteRequested = { showDeleteDialog = true },
             onNavigateToLimits = onNavigateToLimits,
             onNavigateToPermissionHealth = onNavigateToPermissionHealth,
+            onNavigateToRooms = onNavigateToRooms,
             onToggleReminders = viewModel::onToggleReminders,
             onSelectAppearance = viewModel::onSelectAppearance,
             onUpdateWeeklyGoal = viewModel::onUpdateWeeklyGoal,
@@ -234,7 +235,8 @@ fun ProfileScreenContent(
             ) {
                 Spacer(modifier = Modifier.height(4.dp))
 
-                val name = uiState.account?.displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.profile_account_default_name)
+                val name = uiState.account?.displayName?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.profile_account_default_name)
                 val level = uiState.level
                 val xp = uiState.xp
 
@@ -302,6 +304,7 @@ fun ProfileScreenContent(
             onSync = actions.onSync,
             onExport = actions.onExport,
             onNavigateToHealth = actions.onNavigateToPermissionHealth,
+            onNavigateToRooms = actions.onNavigateToRooms,
             onDeleteAccount = actions.onDeleteRequested,
             onDismiss = { showHelpFeedbackDialog = false },
         )
@@ -324,11 +327,11 @@ private fun ProfileTopAppBar(
                 onClick = onBack,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .size(40.dp),
+                    .size(48.dp),
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.profile_cd_back),
                     tint = ForestGreenDeep,
                     modifier = Modifier.size(24.dp),
                 )
@@ -336,7 +339,7 @@ private fun ProfileTopAppBar(
         }
 
         Text(
-            text = "Profile",
+            text = stringResource(R.string.profile_title),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold,
@@ -387,7 +390,7 @@ private fun ProfileHeroHeader(
             border = BorderStroke(1.dp, Color(0xFFC7DBCB)),
         ) {
             Text(
-                text = "${getLevelTitle(level)} · Level $level",
+                text = stringResource(R.string.profile_level_badge, getLevelTitle(level), level),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.5.sp,
@@ -598,11 +601,11 @@ private fun ProfileSettingsCard(
                 icon = Icons.Outlined.TrackChanges,
                 iconBg = MintIconBg,
                 iconTint = ForestGreenMedium,
-                title = "Weekly focus goal",
+                title = stringResource(R.string.profile_setting_weekly_goal),
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${weeklyGoalHours}h",
+                            text = stringResource(R.string.profile_setting_weekly_goal_hours, weeklyGoalHours),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                             color = MutedLabelColor,
                         )
@@ -624,11 +627,11 @@ private fun ProfileSettingsCard(
                 icon = Icons.Outlined.Block,
                 iconBg = PinkIconBg,
                 iconTint = PinkIconTint,
-                title = "App blocking",
+                title = stringResource(R.string.profile_setting_app_blocking),
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "$blockedAppsCount apps",
+                            text = stringResource(R.string.profile_setting_blocked_apps_count, blockedAppsCount),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                             color = MutedLabelColor,
                         )
@@ -650,7 +653,7 @@ private fun ProfileSettingsCard(
                 icon = Icons.Outlined.Notifications,
                 iconBg = BlueIconBg,
                 iconTint = BlueIconTint,
-                title = "Reminders",
+                title = stringResource(R.string.profile_setting_reminders),
                 trailing = {
                     Switch(
                         checked = remindersEnabled,
@@ -673,7 +676,7 @@ private fun ProfileSettingsCard(
                 icon = Icons.AutoMirrored.Outlined.HelpOutline,
                 iconBg = MintIconBg,
                 iconTint = ForestGreenMedium,
-                title = "Help & feedback",
+                title = stringResource(R.string.profile_setting_help_feedback),
                 trailing = {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -929,6 +932,7 @@ private fun HelpFeedbackDialog(
     onSync: () -> Unit,
     onExport: () -> Unit,
     onNavigateToHealth: () -> Unit,
+    onNavigateToRooms: () -> Unit,
     onDeleteAccount: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -936,7 +940,7 @@ private fun HelpFeedbackDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Help & Account Settings",
+                text = stringResource(R.string.profile_help_dialog_title),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
@@ -947,14 +951,24 @@ private fun HelpFeedbackDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                DialogActionRow(text = "Sync Cloud Data", onClick = { onSync(); onDismiss() })
-                DialogActionRow(text = "Export Data (JSON)", onClick = { onExport(); onDismiss() })
                 DialogActionRow(
-                    text = "Device Health & Permissions",
+                    text = stringResource(R.string.profile_help_action_rooms),
+                    onClick = { onNavigateToRooms(); onDismiss() },
+                )
+                DialogActionRow(
+                    text = stringResource(R.string.profile_help_action_sync),
+                    onClick = { onSync(); onDismiss() },
+                )
+                DialogActionRow(
+                    text = stringResource(R.string.profile_help_action_export),
+                    onClick = { onExport(); onDismiss() },
+                )
+                DialogActionRow(
+                    text = stringResource(R.string.profile_help_action_health),
                     onClick = { onNavigateToHealth(); onDismiss() },
                 )
                 DialogActionRow(
-                    text = "Delete Account & Data",
+                    text = stringResource(R.string.profile_help_action_delete),
                     textColor = SignOutText,
                     onClick = { onDeleteAccount(); onDismiss() },
                 )
@@ -963,7 +977,7 @@ private fun HelpFeedbackDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(
-                    text = "Close",
+                    text = stringResource(R.string.profile_export_dialog_close),
                     color = ForestGreenDeep,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1012,32 +1026,24 @@ private fun DialogActionRow(
     }
 }
 
-private fun getLevelTitle(level: Int): String = when (level) {
-    1 -> "Seed"
-    2 -> "Sprout"
-    3 -> "Sapling"
-    4 -> "Tree"
-    5 -> "Forest"
-    else -> "Elder Tree"
-}
+@Composable
+private fun getLevelTitle(level: Int): String = stringResource(
+    when (level) {
+        1 -> R.string.profile_level_seed
+        2 -> R.string.profile_level_sprout
+        3 -> R.string.profile_level_sapling
+        4 -> R.string.profile_level_tree
+        5 -> R.string.profile_level_forest
+        else -> R.string.profile_level_elder_tree
+    },
+)
 
 private fun extractInitials(name: String): String {
     val words = name.trim().split("\\s+".toRegex()).filter { it.isNotBlank() }
     return when {
-        words.isEmpty() -> "AB"
+        words.isEmpty() -> "FF"
         words.size == 1 -> words.first().take(2).uppercase(Locale.getDefault())
         else -> "${words[0].first().uppercaseChar()}${words[1].first().uppercaseChar()}"
-    }
-}
-
-private fun formatFocusDuration(minutes: Long): String {
-    val hours = minutes / 60L
-    val mins = minutes % 60L
-    return when {
-        hours > 0L && mins > 0L -> "${hours}h ${mins}m"
-        hours > 0L -> "${hours}h"
-        mins > 0L -> "${mins}m"
-        else -> "0m"
     }
 }
 

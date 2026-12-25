@@ -27,13 +27,6 @@ class OfflineUserPreferencesRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : UserPreferencesRepository {
 
-    private val KEY_WEEKLY_GOAL_HOURS = intPreferencesKey("weekly_goal_hours")
-    private val KEY_REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
-    private val KEY_APPEARANCE_THEME = stringPreferencesKey("appearance_theme")
-    private val KEY_STRICT_FOCUS_MODE = booleanPreferencesKey("strict_focus_mode_enabled")
-    private val KEY_LAST_SIGNED_IN_UID = stringPreferencesKey("last_signed_in_uid")
-    private val KEY_ACCESSIBILITY_DISCLOSURE_ACCEPTED_AT = longPreferencesKey("accessibility_disclosure_accepted_at")
-
     override fun getWeeklyGoalHours(): Flow<Int> =
         context.userPreferencesDataStore.data.map { prefs ->
             prefs[KEY_WEEKLY_GOAL_HOURS] ?: DEFAULT_WEEKLY_GOAL_HOURS
@@ -113,5 +106,26 @@ class OfflineUserPreferencesRepository @Inject constructor(
         context.userPreferencesDataStore.edit { prefs ->
             prefs[KEY_ACCESSIBILITY_DISCLOSURE_ACCEPTED_AT] = epochMs.coerceAtLeast(0L)
         }
+    }
+
+    override fun hasCompletedOnboarding(): Flow<Boolean> =
+        context.userPreferencesDataStore.data.map { prefs ->
+            prefs[KEY_ONBOARDING_COMPLETED] ?: false
+        }
+
+    override suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[KEY_ONBOARDING_COMPLETED] = completed
+        }
+    }
+
+    private companion object {
+        val KEY_WEEKLY_GOAL_HOURS = intPreferencesKey("weekly_goal_hours")
+        val KEY_REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
+        val KEY_APPEARANCE_THEME = stringPreferencesKey("appearance_theme")
+        val KEY_STRICT_FOCUS_MODE = booleanPreferencesKey("strict_focus_mode_enabled")
+        val KEY_LAST_SIGNED_IN_UID = stringPreferencesKey("last_signed_in_uid")
+        val KEY_ACCESSIBILITY_DISCLOSURE_ACCEPTED_AT = longPreferencesKey("accessibility_disclosure_accepted_at")
+        val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 }

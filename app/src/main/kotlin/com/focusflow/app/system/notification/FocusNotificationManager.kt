@@ -31,17 +31,15 @@ class FocusNotificationManager @Inject constructor(
     }
 
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Active Focus Session",
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = "Shows timer and controls for active focus sessions"
-                setShowBadge(false)
-            }
-            notificationManager.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Active Focus Session",
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = "Shows timer and controls for active focus sessions"
+            setShowBadge(false)
         }
+        notificationManager.createNotificationChannel(channel)
     }
 
     fun buildNotification(

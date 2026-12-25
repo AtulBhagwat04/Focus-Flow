@@ -78,4 +78,14 @@ interface UserPreferencesRepository {
      * Records the timestamp when the user confirmed the prominent Accessibility disclosure dialog.
      */
     suspend fun setAccessibilityDisclosureAcceptedAtEpochMs(epochMs: Long) {}
+
+    /**
+     * Observes whether onboarding has been completed or explicitly skipped on this device.
+     */
+    fun hasCompletedOnboarding(): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
+
+    /**
+     * Persists completion state for the first-run onboarding flow.
+     */
+    suspend fun setOnboardingCompleted(completed: Boolean) {}
 }

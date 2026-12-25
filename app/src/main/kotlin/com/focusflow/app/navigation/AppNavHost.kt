@@ -71,7 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -165,6 +165,7 @@ fun AppNavHost(
 ) {
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val activeTask by viewModel.activeTask.collectAsStateWithLifecycle()
+    val hasCompletedOnboarding by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
     val navController = rememberNavController()
 
     val isUserSignedInAtStartup = remember { viewModel.isUserSignedInAtStartup }
@@ -173,21 +174,26 @@ fun AppNavHost(
     // Synchronous check — no network call, reads the locally cached token.
     val startDestination = if (isUserSignedInAtStartup) ROUTE_HOME else ROUTE_LOGIN
 
-    // React to runtime sign-out only if user was previously signed in
-    LaunchedEffect(currentUser) {
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val currentRoute = currentDestination?.route
+
+    // Enforce fail-closed auth gate and incomplete-onboarding routing deterministically.
+    LaunchedEffect(currentUser, hasCompletedOnboarding, currentRoute) {
         if (currentUser != null) {
             hasBeenSignedIn = true
-        } else if (hasBeenSignedIn) {
+            if (hasCompletedOnboarding == false && currentRoute != null && currentRoute != ROUTE_ONBOARDING) {
+                navController.navigate(ROUTE_ONBOARDING) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        } else if (hasBeenSignedIn || (currentRoute != null && currentRoute != ROUTE_LOGIN)) {
             hasBeenSignedIn = false
             navController.navigate(ROUTE_LOGIN) {
                 popUpTo(0) { inclusive = true }
             }
         }
     }
-
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-    val currentRoute = currentDestination?.route
     val isFullscreenRoute = currentRoute == ROUTE_LOGIN || currentRoute == ROUTE_ONBOARDING
     val isFocusingByTask = currentRoute == ROUTE_FOCUS && activeTask != null
     // Show bottom bar only on the four top-level tab destinations
@@ -240,7 +246,12 @@ fun AppNavHost(
                 LoginScreen(
                     onLoginSuccess = {
                         hasBeenSignedIn = true
-                        navController.navigate(ROUTE_HOME) {
+                        val nextRoute = if (hasCompletedOnboarding == true) {
+                            ROUTE_HOME
+                        } else {
+                            ROUTE_ONBOARDING
+                        }
+                        navController.navigate(nextRoute) {
                             popUpTo(0) { inclusive = true }
                         }
                     },
@@ -292,6 +303,7 @@ fun AppNavHost(
                             restoreState    = true
                         }
                     },
+                    onNavigateToRooms = { navController.navigate(ROUTE_ROOMS) },
                 )
             }
             composable(ROUTE_FOCUS) {
@@ -337,7 +349,11 @@ fun AppNavHost(
                     onBack = { navController.popBackStack() },
                 )
             }
-            composable(ROUTE_ROOMS)   { RoomsScreen() }
+            composable(ROUTE_ROOMS) {
+                RoomsScreen(
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable(ROUTE_PROFILE) {
                 ProfileScreen(
                     onBack = { navController.popBackStack() },
@@ -345,6 +361,7 @@ fun AppNavHost(
                     onNavigateToPermissionHealth = {
                         navController.navigate(ROUTE_PERMISSION_HEALTH)
                     },
+                    onNavigateToRooms = { navController.navigate(ROUTE_ROOMS) },
                 )
             }
         }

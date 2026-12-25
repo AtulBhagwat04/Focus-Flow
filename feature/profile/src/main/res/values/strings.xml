@@ -70,4 +70,26 @@
     <string name="profile_export_dialog_title">Exported data (JSON)</string>
     <string name="profile_export_dialog_copy">Copy to clipboard</string>
     <string name="profile_export_dialog_close">Close</string>
+
+    <!-- Settings & Help dialog -->
+    <string name="profile_cd_back">Back</string>
+    <string name="profile_setting_weekly_goal">Weekly focus goal</string>
+    <string name="profile_setting_weekly_goal_hours">%1$dh</string>
+    <string name="profile_setting_app_blocking">App blocking</string>
+    <string name="profile_setting_blocked_apps_count">%1$d apps</string>
+    <string name="profile_setting_reminders">Reminders</string>
+    <string name="profile_setting_help_feedback">Help &amp; feedback</string>
+    <string name="profile_help_dialog_title">Help &amp; Account Settings</string>
+    <string name="profile_help_action_rooms">Focus Rooms &amp; Leaderboard</string>
+    <string name="profile_help_action_sync">Sync Cloud Data</string>
+    <string name="profile_help_action_export">Export Data (JSON)</string>
+    <string name="profile_help_action_health">Device Health &amp; Permissions</string>
+    <string name="profile_help_action_delete">Delete Account &amp; Data</string>
+    <string name="profile_level_badge">%1$s · Level %2$d</string>
+    <string name="profile_level_seed">Seed</string>
+    <string name="profile_level_sprout">Sprout</string>
+    <string name="profile_level_sapling">Sapling</string>
+    <string name="profile_level_tree">Tree</string>
+    <string name="profile_level_forest">Forest</string>
+    <string name="profile_level_elder_tree">Elder Tree</string>
 </resources>
