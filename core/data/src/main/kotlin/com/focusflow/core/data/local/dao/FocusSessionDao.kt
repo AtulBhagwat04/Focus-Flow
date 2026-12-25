@@ -23,6 +23,29 @@ interface FocusSessionDao {
     @Query(
         """
         SELECT * FROM focus_sessions 
+        WHERE state IN ('RUNNING', 'PAUSED') 
+        ORDER BY startedAtEpochMs DESC 
+        LIMIT 1
+        """
+    )
+    suspend fun getActiveSessionOnce(): FocusSessionEntity?
+
+    @Query(
+        """
+        UPDATE focus_sessions
+        SET state = 'ABORTED',
+            pausedAtEpochMs = NULL,
+            pausedAtElapsedMs = NULL,
+            completedAtEpochMs = :completedAtEpochMs,
+            xpEarned = 0
+        WHERE state IN ('RUNNING', 'PAUSED')
+        """
+    )
+    suspend fun abortAllActiveSessions(completedAtEpochMs: Long)
+
+    @Query(
+        """
+        SELECT * FROM focus_sessions 
         WHERE state IN ('COMPLETED', 'ABORTED') 
         ORDER BY startedAtEpochMs DESC 
         LIMIT :limit
@@ -38,7 +61,15 @@ interface FocusSessionDao {
 
     @Query(
         """
-        SELECT COALESCE(SUM(completedAtEpochMs - startedAtEpochMs - totalPausedDurationMs), 0)
+        SELECT COALESCE(
+            SUM(
+                CASE
+                    WHEN accumulatedElapsedBeforeCurrentRunMs > 0 THEN accumulatedElapsedBeforeCurrentRunMs
+                    ELSE MAX(0, COALESCE(completedAtEpochMs, startedAtEpochMs) - startedAtEpochMs - totalPausedDurationMs)
+                END
+            ),
+            0
+        )
         FROM focus_sessions
         WHERE (state = 'COMPLETED' OR (state = 'ABORTED' AND completedAtEpochMs IS NOT NULL AND completedAtEpochMs > startedAtEpochMs))
           AND startedAtEpochMs >= :startEpochMs

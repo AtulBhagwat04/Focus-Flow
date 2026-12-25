@@ -176,4 +176,56 @@ class FocusStateMachineTest {
         assertEquals(1.0f, session.progressFraction(overTime), 0.001f)
         assertTrue(session.isTargetReached(overTime))
     }
+
+    @Test
+    fun monotonicElapsed_resistsWallClockForwardAndBackwardTampering() {
+        var session = FocusStateMachine.start(
+            id = "monotonic-1",
+            mode = SessionMode.Pomodoro(),
+            startTimeEpochMs = 1_700_000_000_000L,
+            startElapsedMs = 50_000L,
+        )
+
+        // Device wall clock jumps forward by 3 hours, while monotonic elapsed only advanced 1 minute
+        val tamperedEpoch = 1_700_000_000_000L + 3 * 3_600_000L
+        val realElapsed = 50_000L + 60_000L
+        assertEquals(60_000L, session.elapsedDurationMs(tamperedEpoch, realElapsed))
+        assertFalse(session.isTargetReached(tamperedEpoch, realElapsed))
+
+        // Pause after 4 minutes real elapsed, resume later after 10 minutes
+        session = FocusStateMachine.pause(session, tamperedEpoch + 180_000L, pauseElapsedMs = 50_000L + 240_000L)
+        assertEquals(240_000L, session.elapsedDurationMs(tamperedEpoch + 500_000L, 50_000L + 900_000L))
+
+        session = FocusStateMachine.resume(session, tamperedEpoch + 600_000L, resumeElapsedMs = 50_000L + 1_000_000L)
+        assertEquals(
+            300_000L,
+            session.elapsedDurationMs(tamperedEpoch, currentElapsedMs = 50_000L + 1_060_000L),
+        )
+    }
+
+    @Test
+    fun reconcileAfterReboot_preservesElapsedWhenElapsedRealtimeResets() {
+        val startEpoch = 1_700_000_000_000L
+        val session = FocusStateMachine.start(
+            id = "reboot-1",
+            mode = SessionMode.Pomodoro(),
+            startTimeEpochMs = startEpoch,
+            startElapsedMs = 900_000L,
+        )
+
+        // Reboot occurred after 10 minutes; elapsedRealtime reset to 5_000ms (< 900_000ms)
+        val reconciled = FocusStateMachine.reconcileAfterReboot(
+            session = session,
+            nowEpochMs = startEpoch + 600_000L,
+            nowElapsedMs = 5_000L,
+        )
+
+        assertEquals(5_000L, reconciled.startedAtElapsedMs)
+        assertEquals(600_000L, reconciled.accumulatedElapsedBeforeCurrentRunMs)
+        // Continues counting cleanly after reboot
+        assertEquals(
+            660_000L,
+            reconciled.elapsedDurationMs(startEpoch + 660_000L, currentElapsedMs = 65_000L),
+        )
+    }
 }

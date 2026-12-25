@@ -18,20 +18,51 @@ data class FocusSession(
     val totalPausedDurationMs: Long = 0L,
     val completedAtEpochMs: Long? = null,
     val xpEarned: Int = 0,
+    val startedAtElapsedMs: Long? = null,
+    val pausedAtElapsedMs: Long? = null,
+    val accumulatedElapsedBeforeCurrentRunMs: Long = 0L,
 ) {
 
     /**
-     * Calculates the net elapsed focus time in milliseconds up to [currentEpochMs],
-     * excluding any time spent in paused state.
+     * Calculates net elapsed focus time in milliseconds up to [currentEpochMs] / [currentElapsedMs],
+     * excluding paused intervals and resisting device wall-clock changes when monotonic anchors are present.
      */
-    fun elapsedDurationMs(currentEpochMs: Long): Long {
-        val effectiveEndMs = when (state) {
-            SessionState.COMPLETED, SessionState.ABORTED -> completedAtEpochMs ?: currentEpochMs
-            SessionState.PAUSED -> pausedAtEpochMs ?: currentEpochMs
-            SessionState.RUNNING -> currentEpochMs
-            SessionState.IDLE -> startedAtEpochMs
+    fun elapsedDurationMs(
+        currentEpochMs: Long,
+        currentElapsedMs: Long? = null,
+    ): Long {
+        if (state == SessionState.COMPLETED || state == SessionState.ABORTED) {
+            if (accumulatedElapsedBeforeCurrentRunMs > 0L) {
+                return accumulatedElapsedBeforeCurrentRunMs.coerceAtLeast(0L)
+            }
+            val endEpoch = completedAtEpochMs ?: currentEpochMs
+            return (endEpoch - startedAtEpochMs - totalPausedDurationMs).coerceAtLeast(0L)
         }
-        val grossDuration = effectiveEndMs - startedAtEpochMs
+
+        if (state == SessionState.PAUSED) {
+            if (startedAtElapsedMs != null || accumulatedElapsedBeforeCurrentRunMs > 0L) {
+                return accumulatedElapsedBeforeCurrentRunMs.coerceAtLeast(0L)
+            }
+            val pauseEpoch = pausedAtEpochMs ?: currentEpochMs
+            return (pauseEpoch - startedAtEpochMs - totalPausedDurationMs).coerceAtLeast(0L)
+        }
+
+        if (state == SessionState.IDLE) return 0L
+
+        // RUNNING
+        val monotonicStart = startedAtElapsedMs
+        if (monotonicStart != null && currentElapsedMs != null) {
+            if (currentElapsedMs >= monotonicStart) {
+                return (accumulatedElapsedBeforeCurrentRunMs + (currentElapsedMs - monotonicStart))
+                    .coerceAtLeast(0L)
+            }
+            // currentElapsedMs < monotonicStart indicates a device reboot occurred; fall back safely
+            val wallFallback = (currentEpochMs - startedAtEpochMs - totalPausedDurationMs)
+                .coerceAtLeast(accumulatedElapsedBeforeCurrentRunMs)
+            return wallFallback.coerceAtLeast(0L)
+        }
+
+        val grossDuration = currentEpochMs - startedAtEpochMs
         return (grossDuration - totalPausedDurationMs).coerceAtLeast(0L)
     }
 
@@ -39,26 +70,35 @@ data class FocusSession(
      * Calculates the remaining focus time for countdown modes.
      * Returns 0 for Stopwatch mode or when the target duration is reached.
      */
-    fun remainingDurationMs(currentEpochMs: Long): Long {
+    fun remainingDurationMs(
+        currentEpochMs: Long,
+        currentElapsedMs: Long? = null,
+    ): Long {
         if (mode is SessionMode.Stopwatch) return 0L
-        val elapsed = elapsedDurationMs(currentEpochMs)
+        val elapsed = elapsedDurationMs(currentEpochMs, currentElapsedMs)
         return (targetDurationMs - elapsed).coerceAtLeast(0L)
     }
 
     /**
      * Normalized progress value between 0.0f and 1.0f.
      */
-    fun progressFraction(currentEpochMs: Long): Float {
+    fun progressFraction(
+        currentEpochMs: Long,
+        currentElapsedMs: Long? = null,
+    ): Float {
         if (targetDurationMs <= 0L || mode is SessionMode.Stopwatch) return 0f
-        val elapsed = elapsedDurationMs(currentEpochMs)
+        val elapsed = elapsedDurationMs(currentEpochMs, currentElapsedMs)
         return (elapsed.toFloat() / targetDurationMs.toFloat()).coerceIn(0f, 1f)
     }
 
     /**
      * Indicates whether the target duration has been reached.
      */
-    fun isTargetReached(currentEpochMs: Long): Boolean {
+    fun isTargetReached(
+        currentEpochMs: Long,
+        currentElapsedMs: Long? = null,
+    ): Boolean {
         if (mode is SessionMode.Stopwatch || targetDurationMs <= 0L) return false
-        return elapsedDurationMs(currentEpochMs) >= targetDurationMs
+        return elapsedDurationMs(currentEpochMs, currentElapsedMs) >= targetDurationMs
     }
 }

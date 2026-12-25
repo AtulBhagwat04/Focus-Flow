@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.focusflow.core.data.local.FocusFlowDatabase
+import com.focusflow.core.data.local.FocusFlowMigrations
 import com.focusflow.core.data.local.dao.FocusSessionDao
 import com.focusflow.core.data.local.dao.SubjectTagDao
 import com.focusflow.core.data.local.entity.SubjectTagEntity
@@ -143,7 +144,7 @@ abstract class DataModule {
                 FocusFlowDatabase::class.java,
                 "focusflow.db",
             )
-            .fallbackToDestructiveMigration()
+            .addMigrations(FocusFlowMigrations.MIGRATION_6_7)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)

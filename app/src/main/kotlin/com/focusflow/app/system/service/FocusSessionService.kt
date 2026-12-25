@@ -1,11 +1,13 @@
 package com.focusflow.app.system.service
 
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
+import com.focusflow.app.system.blocking.ForegroundAppDetector
 import com.focusflow.app.system.notification.FocusNotificationManager
 import com.focusflow.core.common.time.Clock
 import com.focusflow.core.domain.audio.AmbientAudioPlayer
@@ -30,10 +32,9 @@ import javax.inject.Inject
  * Foreground service hosting the active focus session.
  *
  * Rules:
- * - Owns live monitoring and persistent notifications during active sessions.
+ * - Single authoritative driver of session countdown auto-completion, foreground notification updates,
+ *   ambient sound lifecycle, and foreground app blocking monitor.
  * - Complies with Android 14+ foreground service type declarations (specialUse + mediaPlayback).
- * - Complies with Android 17 background audio restrictions by managing ambient sound playback.
- * - Enforces strict focus mode: timer cannot be stopped or paused until target is reached.
  */
 @AndroidEntryPoint
 class FocusSessionService : Service() {
@@ -42,7 +43,7 @@ class FocusSessionService : Service() {
     @Inject lateinit var clock: Clock
     @Inject lateinit var notificationManager: FocusNotificationManager
     @Inject lateinit var ambientAudioPlayer: AmbientAudioPlayer
-    @Inject lateinit var foregroundAppDetector: com.focusflow.app.system.blocking.ForegroundAppDetector
+    @Inject lateinit var foregroundAppDetector: ForegroundAppDetector
     @Inject lateinit var userPreferencesRepository: UserPreferencesRepository
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -51,7 +52,10 @@ class FocusSessionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        observeSession()
+        serviceScope.launch {
+            focusSessionRepository.reconcileActiveSessionAfterBootOrClockChange()
+            observeSession()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -65,10 +69,18 @@ class FocusSessionService : Service() {
             ACTION_RESUME -> serviceScope.launch { focusSessionRepository.resumeSession() }
             ACTION_STOP -> serviceScope.launch {
                 val isStrict = userPreferencesRepository.getStrictFocusModeEnabled().first()
-                val session = focusSessionRepository.currentSession.first()
-                val isTargetReached = session?.isTargetReached(clock.now()) == true
-                if (!isStrict || isTargetReached) {
+                val session = focusSessionRepository.currentSession.first() ?: run {
+                    handleNoActiveSession()
+                    return@launch
+                }
+                val isTargetReached = session.isTargetReached(clock.now(), clock.elapsedRealtime())
+                if (isStrict && !isTargetReached) {
+                    return@launch
+                }
+                if (isTargetReached) {
                     focusSessionRepository.completeSession()
+                } else {
+                    focusSessionRepository.abortSession()
                 }
             }
         }
@@ -77,49 +89,52 @@ class FocusSessionService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun observeSession() {
-        serviceScope.launch {
-            focusSessionRepository.currentSession.collectLatest { session ->
-                if (session != null && session.state.isActive) {
-                    handleActiveSession(session)
-                } else {
-                    handleNoActiveSession()
-                }
+    private suspend fun observeSession() {
+        focusSessionRepository.currentSession.collectLatest { session ->
+            if (session != null && session.state.isActive) {
+                handleActiveSession(session)
+            } else {
+                handleNoActiveSession()
             }
         }
     }
 
-    private fun handleActiveSession(session: FocusSession) {
-        serviceScope.launch {
-            val isStrict = userPreferencesRepository.getStrictFocusModeEnabled().first()
-            val notification = notificationManager.buildNotification(session, clock.now(), isStrict)
-            if (!isForegroundActive) {
-                val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-                } else {
-                    0
-                }
-                ServiceCompat.startForeground(
-                    this@FocusSessionService,
-                    FocusNotificationManager.NOTIFICATION_ID,
-                    notification,
-                    serviceType,
-                )
-                isForegroundActive = true
+    private suspend fun handleActiveSession(session: FocusSession) {
+        val isStrict = userPreferencesRepository.getStrictFocusModeEnabled().first()
+        val nowEpoch = clock.now()
+        val nowElapsed = clock.elapsedRealtime()
+        val notification = notificationManager.buildNotification(
+            session = session,
+            currentEpochMs = nowEpoch,
+            currentElapsedMs = nowElapsed,
+            isStrictFocusMode = isStrict,
+        )
+        if (!isForegroundActive) {
+            val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             } else {
-                val systemNotificationManager = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
-                systemNotificationManager.notify(FocusNotificationManager.NOTIFICATION_ID, notification)
+                0
             }
+            ServiceCompat.startForeground(
+                this@FocusSessionService,
+                FocusNotificationManager.NOTIFICATION_ID,
+                notification,
+                serviceType,
+            )
+            isForegroundActive = true
+        } else {
+            val systemNotificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            systemNotificationManager.notify(FocusNotificationManager.NOTIFICATION_ID, notification)
+        }
 
-            if (session.state == SessionState.RUNNING) {
-                startTicker(session)
-                foregroundAppDetector.startMonitoring()
-            } else {
-                stopTicker()
-                ambientAudioPlayer.pause()
-                foregroundAppDetector.stopMonitoring()
-            }
+        if (session.state == SessionState.RUNNING) {
+            startTicker(session)
+            foregroundAppDetector.startMonitoring()
+        } else {
+            stopTicker()
+            ambientAudioPlayer.pause()
+            foregroundAppDetector.stopMonitoring()
         }
     }
 
@@ -137,17 +152,22 @@ class FocusSessionService : Service() {
     private fun startTicker(session: FocusSession) {
         tickerJob?.cancel()
         tickerJob = serviceScope.launch {
-            val systemNotificationManager = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+            val systemNotificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             val isStrict = userPreferencesRepository.getStrictFocusModeEnabled().first()
             while (isActive) {
                 delay(TICK_INTERVAL_MS)
                 val currentNow = clock.now()
-                // Auto-complete countdown session when target is reached
-                if (session.isTargetReached(currentNow)) {
+                val currentElapsed = clock.elapsedRealtime()
+                if (session.isTargetReached(currentNow, currentElapsed)) {
                     focusSessionRepository.completeSession()
                     break
                 }
-                val updatedNotification = notificationManager.buildNotification(session, currentNow, isStrict)
+                val updatedNotification = notificationManager.buildNotification(
+                    session = session,
+                    currentEpochMs = currentNow,
+                    currentElapsedMs = currentElapsed,
+                    isStrictFocusMode = isStrict,
+                )
                 systemNotificationManager.notify(FocusNotificationManager.NOTIFICATION_ID, updatedNotification)
             }
         }
@@ -161,6 +181,7 @@ class FocusSessionService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         stopTicker()
+        foregroundAppDetector.stopMonitoring()
         ambientAudioPlayer.release()
         serviceScope.cancel()
     }

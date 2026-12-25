@@ -71,4 +71,9 @@ interface FocusSessionRepository {
      * Observes all completed sessions for streak and historical calculations.
      */
     fun observeAllCompletedSessions(): Flow<List<FocusSession>>
+
+    /**
+     * Reconciles any active running session after a device reboot or clock transition.
+     */
+    suspend fun reconcileActiveSessionAfterBootOrClockChange() {}
 }

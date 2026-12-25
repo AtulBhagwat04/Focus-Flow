@@ -26,6 +26,25 @@ class OfflineFocusSessionRepositoryTest {
                 map.values.firstOrNull { it.state in listOf("RUNNING", "PAUSED") }
             }
 
+        override suspend fun getActiveSessionOnce(): FocusSessionEntity? =
+            sessions.value.values.firstOrNull { it.state in listOf("RUNNING", "PAUSED") }
+
+        override suspend fun abortAllActiveSessions(completedAtEpochMs: Long) {
+            sessions.value = sessions.value.mapValues { (_, entity) ->
+                if (entity.state in listOf("RUNNING", "PAUSED")) {
+                    entity.copy(
+                        state = "ABORTED",
+                        pausedAtEpochMs = null,
+                        pausedAtElapsedMs = null,
+                        completedAtEpochMs = completedAtEpochMs,
+                        xpEarned = 0,
+                    )
+                } else {
+                    entity
+                }
+            }
+        }
+
         override fun getHistoricalSessions(limit: Int): Flow<List<FocusSessionEntity>> =
             sessions.map { map ->
                 map.values
@@ -75,8 +94,12 @@ class OfflineFocusSessionRepositoryTest {
             }
     }
 
-    private class FakeClock(var currentTimeMs: Long) : Clock {
+    private class FakeClock(
+        var currentTimeMs: Long,
+        var elapsedRealtimeMs: Long = currentTimeMs,
+    ) : Clock {
         override fun now(): Long = currentTimeMs
+        override fun elapsedRealtime(): Long = elapsedRealtimeMs
     }
 
     private lateinit var dao: FakeFocusSessionDao
@@ -110,14 +133,16 @@ class OfflineFocusSessionRepositoryTest {
     fun pauseAndResume_updatesAccumulatedPauseDuration() = runBlocking {
         repository.startSession(SessionMode.Pomodoro())
 
-        // Forward 5 minutes, pause
+        // Advance both wall and monotonic clocks on existing tests
         clock.currentTimeMs += 300_000L
+        clock.elapsedRealtimeMs += 300_000L
         val paused = repository.pauseSession()
         assertNotNull(paused)
         assertEquals(SessionState.PAUSED, paused?.state)
 
         // Forward 2 minutes while paused, resume
         clock.currentTimeMs += 120_000L
+        clock.elapsedRealtimeMs += 120_000L
         val resumed = repository.resumeSession()
         assertNotNull(resumed)
         assertEquals(SessionState.RUNNING, resumed?.state)
@@ -125,7 +150,7 @@ class OfflineFocusSessionRepositoryTest {
 
         // Net focus duration after total 7 minutes clock time is 5 minutes
         val active = repository.currentSession.first()
-        assertEquals(300_000L, active?.elapsedDurationMs(clock.currentTimeMs))
+        assertEquals(300_000L, active?.elapsedDurationMs(clock.currentTimeMs, clock.elapsedRealtimeMs))
     }
 
     @Test
@@ -134,6 +159,7 @@ class OfflineFocusSessionRepositoryTest {
 
         // 25 minutes elapsed
         clock.currentTimeMs += 25 * 60 * 1000L
+        clock.elapsedRealtimeMs += 25 * 60 * 1000L
         val completed = repository.completeSession()
 
         assertNotNull(completed)
@@ -165,5 +191,62 @@ class OfflineFocusSessionRepositoryTest {
         assertEquals(SessionState.RUNNING, restored?.state)
         // Correctly calculates 10 minutes elapsed without needing an ongoing background tick loop
         assertEquals(600_000L, restored?.elapsedDurationMs(clock.currentTimeMs))
+    }
+
+    @Test
+    fun completeSession_calledTwice_isIdempotent_andNeverDuplicatesCompletion() = runBlocking {
+        repository.startSession(SessionMode.Pomodoro())
+        clock.currentTimeMs += 25 * 60 * 1000L
+        clock.elapsedRealtimeMs += 25 * 60 * 1000L
+
+        val first = repository.completeSession()
+        val second = repository.completeSession()
+
+        assertNotNull(first)
+        assertNull(second)
+        assertEquals(1, repository.getSessionHistory(10).first().size)
+    }
+
+    @Test
+    fun startSession_abortsAnyExistingActiveSession_preventingDuplicates() = runBlocking {
+        val first = repository.startSession(SessionMode.Pomodoro())
+        clock.currentTimeMs += 10_000L
+        clock.elapsedRealtimeMs += 10_000L
+
+        val second = repository.startSession(SessionMode.Custom(15 * 60_000L))
+        val active = repository.currentSession.first()
+
+        assertEquals(second.id, active?.id)
+        val firstPersisted = dao.getSessionById(first.id)
+        assertEquals("ABORTED", firstPersisted?.state)
+    }
+
+    @Test
+    fun wallClockJumpForward_doesNotCompleteOrInflateXpWhenMonotonicClockStable() = runBlocking {
+        repository.startSession(SessionMode.Pomodoro())
+
+        // User advances device date by 2 hours while only 2 real minutes passed
+        clock.currentTimeMs += 2 * 3_600_000L
+        clock.elapsedRealtimeMs += 2 * 60_000L
+
+        val completed = repository.completeSession()
+        assertNotNull(completed)
+        assertEquals(2 * 60_000L, completed?.accumulatedElapsedBeforeCurrentRunMs)
+        assertEquals(0, completed?.xpEarned) // < 5 real minutes -> 0 XP
+    }
+
+    @Test
+    fun rebootReconciliation_preservesPreRebootProgressAndCompletesIfTargetElapsed() = runBlocking {
+        repository.startSession(SessionMode.Pomodoro())
+        clock.currentTimeMs += 30 * 60_000L
+        clock.elapsedRealtimeMs = 2_000L // Simulated reboot resetting elapsedRealtime below start anchor
+
+        repository.reconcileActiveSessionAfterBootOrClockChange()
+
+        assertNull(repository.currentSession.first())
+        val history = repository.getSessionHistory(10).first()
+        assertEquals(1, history.size)
+        assertEquals(SessionState.COMPLETED, history.first().state)
+        assertEquals(25, history.first().xpEarned)
     }
 }

@@ -6,7 +6,7 @@ import org.junit.Test
 class ClockTest {
 
     @Test
-    fun systemClock_returnsPositiveEpochMillis() {
+    fun systemClock_returnsPositiveEpochMillis_andNonNegativeElapsedRealtime() {
         val clock = SystemClock()
         val before = System.currentTimeMillis()
         val now = clock.now()
@@ -14,5 +14,6 @@ class ClockTest {
 
         assertTrue(now >= before)
         assertTrue(now <= after)
+        assertTrue(clock.elapsedRealtime() >= 0L)
     }
 }

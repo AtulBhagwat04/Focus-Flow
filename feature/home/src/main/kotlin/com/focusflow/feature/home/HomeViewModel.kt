@@ -11,15 +11,21 @@ import com.focusflow.core.domain.model.SessionState
 import com.focusflow.core.domain.repository.FocusSessionRepository
 import com.focusflow.core.domain.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -31,17 +37,19 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import javax.inject.Inject
 
+private const val TICK_INTERVAL_MS = 1_000L
+private const val MILLIS_PER_MINUTE = 60_000L
+
 enum class FocusMode {
     WORK,
     STUDY,
-    PERSONAL
+    PERSONAL,
 }
 
 /**
  * UI state for the Home screen.
  *
  * Immutable data class representing the complete screen state.
- * Per ARCHITECTURE.md: "Unidirectional data flow. One immutable UI state object per screen."
  */
 data class HomeUiState(
     val isLoading: Boolean = false,
@@ -88,13 +96,14 @@ data class HomeUiState(
         }
 }
 
-/**
- * ViewModel for the Home screen.
- *
- * Single source of truth for the focus session lives in [FocusSessionRepository]
- * shared by UI and service.
- * "Time is stored as timestamps, never as tick counts. Inject a clock."
- */
+private data class HomeStaticInputs(
+    val session: FocusSession?,
+    val completedSessions: List<FocusSession>,
+    val weeklyGoalHours: Int,
+    val profile: UserProfile?,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val focusSessionRepository: FocusSessionRepository,
@@ -103,129 +112,98 @@ class HomeViewModel @Inject constructor(
     private val authRepository: AuthRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        HomeUiState(initializedAtEpochMs = clock.now())
-    )
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private val initializedAtEpochMs = clock.now()
+    private val selectedModeFlow = MutableStateFlow(FocusMode.WORK)
+    private val selectedDurationFlow = MutableStateFlow(25)
 
-    private var tickerJob: Job? = null
-    private var latestCompletedSessions: List<FocusSession> = emptyList()
-    private var latestWeeklyGoalHours: Int = 16
-    private var latestUserProfile: UserProfile? = null
-
-    init {
-        observeData()
-    }
-
-    private fun observeData() {
-        combine(
-            focusSessionRepository.currentSession,
-            focusSessionRepository.observeAllCompletedSessions(),
-            userPreferencesRepository.getWeeklyGoalHours(),
-            authRepository.userProfile,
-        ) { session, completedSessions, weeklyGoal, profile ->
-            latestCompletedSessions = completedSessions
-            latestWeeklyGoalHours = weeklyGoal
-            latestUserProfile = profile
-
-            val now = clock.now()
-            val isRunning = session?.state == SessionState.RUNNING
-            val isPaused = session?.state == SessionState.PAUSED
-            val isActive = session?.state?.isActive == true
-            val elapsed = session?.elapsedDurationMs(now) ?: 0L
-            val remaining = session?.remainingDurationMs(now) ?: 0L
-            val progress = session?.progressFraction(now) ?: 0f
-
-            val sessionMinutes = session?.let { s ->
-                when (val mode = s.mode) {
-                    is SessionMode.Pomodoro -> (mode.workDurationMs / 60_000L).toInt()
-                    is SessionMode.Custom -> (mode.durationMs / 60_000L).toInt()
-                    else -> null
-                }
-            }
-
-            val stats = calculateWeeklyStats(
-                now = now,
-                completedSessions = completedSessions,
-                activeSession = session,
-                weeklyGoalHours = weeklyGoal,
-                userProfile = profile,
-            )
-
-            _uiState.update { current ->
-                current.copy(
-                    activeSession = session,
-                    isSessionActive = isActive,
-                    isSessionRunning = isRunning,
-                    isSessionPaused = isPaused,
-                    sessionRemainingMs = remaining,
-                    sessionElapsedMs = elapsed,
-                    sessionProgress = progress,
-                    selectedDurationMinutes = sessionMinutes ?: current.selectedDurationMinutes,
-                    weeklyFocusFormatted = stats.weeklyFocusFormatted,
-                    weeklyGoalPercent = stats.weeklyGoalPercent,
-                    weeklyDailyHours = stats.weeklyDailyHours,
-                    todayFocusTimeMinutes = stats.todayFocusTimeMinutes,
-                    currentStreakDays = stats.currentStreakDays,
-                    greeting = stats.greeting,
-                    quote = stats.quote,
-                )
-            }
-
-            if (session != null && isRunning) {
-                startTicker(session)
+    private val runningTickFlow: Flow<Unit> = focusSessionRepository.currentSession
+        .map { it?.state == SessionState.RUNNING }
+        .distinctUntilChanged()
+        .flatMapLatest { running ->
+            if (!running) {
+                flowOf(Unit)
             } else {
-                stopTicker()
-            }
-        }.launchIn(viewModelScope)
-    }
-
-    private fun startTicker(session: FocusSession) {
-        tickerJob?.cancel()
-        tickerJob = viewModelScope.launch {
-            while (isActive) {
-                delay(1000L)
-                val now = clock.now()
-                val elapsed = session.elapsedDurationMs(now)
-                val remaining = session.remainingDurationMs(now)
-                val progress = session.progressFraction(now)
-
-                val stats = calculateWeeklyStats(
-                    now = now,
-                    completedSessions = latestCompletedSessions,
-                    activeSession = session,
-                    weeklyGoalHours = latestWeeklyGoalHours,
-                    userProfile = latestUserProfile,
-                )
-
-                _uiState.update { current ->
-                    current.copy(
-                        sessionElapsedMs = elapsed,
-                        sessionRemainingMs = remaining,
-                        sessionProgress = progress,
-                        weeklyFocusFormatted = stats.weeklyFocusFormatted,
-                        weeklyGoalPercent = stats.weeklyGoalPercent,
-                        weeklyDailyHours = stats.weeklyDailyHours,
-                        todayFocusTimeMinutes = stats.todayFocusTimeMinutes,
-                        currentStreakDays = stats.currentStreakDays,
-                    )
-                }
-
-                if (session.isTargetReached(now)) {
-                    completeFocus()
-                    break
+                flow {
+                    emit(Unit)
+                    while (currentCoroutineContext().isActive) {
+                        delay(TICK_INTERVAL_MS)
+                        emit(Unit)
+                    }
                 }
             }
         }
+
+    private val inputsFlow = combine(
+        focusSessionRepository.currentSession,
+        focusSessionRepository.observeAllCompletedSessions(),
+        userPreferencesRepository.getWeeklyGoalHours(),
+        authRepository.userProfile,
+    ) { session, completedSessions, weeklyGoal, profile ->
+        HomeStaticInputs(session, completedSessions, weeklyGoal, profile)
     }
 
-    private fun stopTicker() {
-        tickerJob?.cancel()
-        tickerJob = null
-    }
+    val uiState: StateFlow<HomeUiState> = combine(
+        inputsFlow,
+        selectedModeFlow,
+        selectedDurationFlow,
+        runningTickFlow,
+    ) { inputs, selectedMode, selectedDuration, _ ->
+        val now = clock.now()
+        val elapsedClock = clock.elapsedRealtime()
+        val session = inputs.session
+        val isRunning = session?.state == SessionState.RUNNING
+        val isPaused = session?.state == SessionState.PAUSED
+        val isActive = session?.state?.isActive == true
+        val elapsed = session?.elapsedDurationMs(now, elapsedClock) ?: 0L
+        val remaining = session?.remainingDurationMs(now, elapsedClock) ?: 0L
+        val progress = session?.progressFraction(now, elapsedClock) ?: 0f
+
+        val sessionMinutes = session?.let { s ->
+            when (val mode = s.mode) {
+                is SessionMode.Pomodoro -> (mode.workDurationMs / MILLIS_PER_MINUTE).toInt()
+                is SessionMode.Custom -> (mode.durationMs / MILLIS_PER_MINUTE).toInt()
+                else -> null
+            }
+        }
+
+        val stats = calculateWeeklyStats(
+            now = now,
+            elapsedClock = elapsedClock,
+            completedSessions = inputs.completedSessions,
+            activeSession = session,
+            weeklyGoalHours = inputs.weeklyGoalHours,
+            userProfile = inputs.profile,
+        )
+
+        HomeUiState(
+            isLoading = false,
+            initializedAtEpochMs = initializedAtEpochMs,
+            selectedMode = selectedMode,
+            selectedDurationMinutes = sessionMinutes ?: selectedDuration,
+            weeklyFocusFormatted = stats.weeklyFocusFormatted,
+            weeklyGoalPercent = stats.weeklyGoalPercent,
+            weeklyDailyHours = stats.weeklyDailyHours,
+            todayFocusTimeMinutes = stats.todayFocusTimeMinutes,
+            currentStreakDays = stats.currentStreakDays,
+            greeting = stats.greeting,
+            quote = stats.quote,
+            activeSession = session,
+            isSessionActive = isActive,
+            isSessionRunning = isRunning,
+            isSessionPaused = isPaused,
+            sessionRemainingMs = remaining,
+            sessionElapsedMs = elapsed,
+            sessionProgress = progress,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(),
+        initialValue = HomeUiState(initializedAtEpochMs = initializedAtEpochMs),
+    )
 
     private fun calculateWeeklyStats(
         now: Long,
+        elapsedClock: Long,
         completedSessions: List<FocusSession>,
         activeSession: FocusSession?,
         weeklyGoalHours: Int,
@@ -253,11 +231,11 @@ class HomeViewModel @Inject constructor(
             var dayMs = thisWeekSessions
                 .filter { it.startedAtEpochMs in dayStartMs until dayEndMs }
                 .sumOf { s ->
-                    s.elapsedDurationMs(now).coerceAtLeast(0L)
+                    s.elapsedDurationMs(now, elapsedClock).coerceAtLeast(0L)
                 }
 
             if (date == today && activeSession != null && activeSession.state.isActive) {
-                dayMs += activeSession.elapsedDurationMs(now).coerceAtLeast(0L)
+                dayMs += activeSession.elapsedDurationMs(now, elapsedClock).coerceAtLeast(0L)
             }
 
             if (date == today) {
@@ -269,7 +247,7 @@ class HomeViewModel @Inject constructor(
             dayLabels[dayOffset.toInt()] to hours
         }
 
-        val totalWeekMinutes = totalWeekMs / 60_000L
+        val totalWeekMinutes = totalWeekMs / MILLIS_PER_MINUTE
         val weeklyHours = totalWeekMinutes / 60L
         val weeklyMins = totalWeekMinutes % 60L
         val weeklyFocusFormatted = when {
@@ -285,19 +263,21 @@ class HomeViewModel @Inject constructor(
             .toInt()
             .coerceIn(0, 100)
 
-        val todayFocusTimeMinutes = if (todayFocusMs > 0L && todayFocusMs < 60_000L) 1 else (todayFocusMs / 60_000L).toInt()
+        val todayFocusTimeMinutes = if (todayFocusMs > 0L && todayFocusMs < MILLIS_PER_MINUTE) {
+            1
+        } else {
+            (todayFocusMs / MILLIS_PER_MINUTE).toInt()
+        }
 
         val sessionDates = completedSessions.map {
             LocalDate.ofInstant(Instant.ofEpochMilli(it.startedAtEpochMs), zoneId)
         }.toSet()
 
         var streak = 0
-        var checkDate = if (sessionDates.contains(today)) {
-            today
-        } else if (sessionDates.contains(today.minusDays(1))) {
-            today.minusDays(1)
-        } else {
-            null
+        var checkDate = when {
+            sessionDates.contains(today) -> today
+            sessionDates.contains(today.minusDays(1)) -> today.minusDays(1)
+            else -> null
         }
 
         while (checkDate != null && sessionDates.contains(checkDate)) {
@@ -339,25 +319,26 @@ class HomeViewModel @Inject constructor(
     }
 
     fun selectMode(mode: FocusMode) {
-        _uiState.update { it.copy(selectedMode = mode) }
+        selectedModeFlow.value = mode
     }
 
     fun selectDuration(minutes: Int) {
-        if (_uiState.value.isSessionActive) return
-        _uiState.update { it.copy(selectedDurationMinutes = minutes) }
+        if (uiState.value.isSessionActive) return
+        val clamped = minutes.coerceIn(1, 720)
+        selectedDurationFlow.value = clamped
     }
 
     fun startFocus(customMinutes: Int? = null) {
         viewModelScope.launch {
-            val minutes = customMinutes ?: _uiState.value.selectedDurationMinutes
-            val durationMs = minutes * 60 * 1000L
+            val minutes = (customMinutes ?: selectedDurationFlow.value).coerceIn(1, 720)
+            val durationMs = minutes * MILLIS_PER_MINUTE
             val mode = if (minutes == 25) {
                 SessionMode.Pomodoro(workDurationMs = durationMs)
             } else {
                 SessionMode.Custom(durationMs)
             }
             if (customMinutes != null) {
-                _uiState.update { it.copy(selectedDurationMinutes = minutes) }
+                selectedDurationFlow.value = minutes
             }
             focusSessionRepository.startSession(mode = mode)
         }
@@ -381,18 +362,16 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val isStrict = userPreferencesRepository.getStrictFocusModeEnabled().first()
             val session = focusSessionRepository.currentSession.first()
-            if (isStrict && session != null && !session.isTargetReached(clock.now())) {
+            if (isStrict && session != null && !session.isTargetReached(clock.now(), clock.elapsedRealtime())) {
                 return@launch
             }
             focusSessionRepository.completeSession() ?: focusSessionRepository.abortSession()
-            stopTicker()
         }
     }
 
     fun completeFocus() {
         viewModelScope.launch {
             focusSessionRepository.completeSession()
-            stopTicker()
         }
     }
 }

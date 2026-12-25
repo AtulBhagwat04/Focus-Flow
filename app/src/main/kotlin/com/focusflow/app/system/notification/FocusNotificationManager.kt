@@ -47,6 +47,7 @@ class FocusNotificationManager @Inject constructor(
     fun buildNotification(
         session: FocusSession,
         currentEpochMs: Long,
+        currentElapsedMs: Long? = null,
         isStrictFocusMode: Boolean = false,
     ): Notification {
         val contentPendingIntent = buildContentIntent()
@@ -55,7 +56,7 @@ class FocusNotificationManager @Inject constructor(
             session.state == SessionState.PAUSED -> "Focus Session Paused"
             else -> "Focus Session Active"
         }
-        val text = buildStatusText(session, currentEpochMs, isStrictFocusMode)
+        val text = buildStatusText(session, currentEpochMs, currentElapsedMs, isStrictFocusMode)
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
@@ -88,12 +89,13 @@ class FocusNotificationManager @Inject constructor(
     private fun buildStatusText(
         session: FocusSession,
         currentEpochMs: Long,
+        currentElapsedMs: Long? = null,
         isStrictFocusMode: Boolean = false,
     ): String {
         val baseDuration = if (session.mode is SessionMode.Stopwatch) {
-            "${formatDuration(session.elapsedDurationMs(currentEpochMs))} focused"
+            "${formatDuration(session.elapsedDurationMs(currentEpochMs, currentElapsedMs))} focused"
         } else {
-            "${formatDuration(session.remainingDurationMs(currentEpochMs))} remaining"
+            "${formatDuration(session.remainingDurationMs(currentEpochMs, currentElapsedMs))} remaining"
         }
 
         return if (isStrictFocusMode) {

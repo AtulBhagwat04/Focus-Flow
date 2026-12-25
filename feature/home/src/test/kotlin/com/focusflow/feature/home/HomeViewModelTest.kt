@@ -311,7 +311,7 @@ class HomeViewModelTest {
             state = SessionState.COMPLETED,
             targetDurationMs = 60 * 60 * 1000L,
             startedAtEpochMs = todayStartMs + 1000L,
-            completedAtEpochMs = todayStartMs + 3600_000L,
+            completedAtEpochMs = todayStartMs + 3601_000L,
             totalPausedDurationMs = 0L,
         )
 
@@ -351,5 +351,39 @@ class HomeViewModelTest {
         fakeRepo.abortSession()
         val idleState = viewModel.uiState.first()
         assertFalse(idleState.isSessionActive)
+    }
+
+    @Test
+    fun wallClockJumpForward_resistsTamperingWhenMonotonicClockUnchanged() = runTest {
+        var epochMs = 1_700_000_000_000L
+        var elapsedClockMs = 10_000L
+        val tamperClock = object : Clock {
+            override fun now(): Long = epochMs
+            override fun elapsedRealtime(): Long = elapsedClockMs
+        }
+        val session = FocusSession(
+            id = "tamper-test",
+            mode = SessionMode.Pomodoro(),
+            state = SessionState.RUNNING,
+            targetDurationMs = 25 * 60 * 1000L,
+            startedAtEpochMs = epochMs,
+            startedAtElapsedMs = elapsedClockMs,
+        )
+        fakeRepo.sessionFlow.value = session
+
+        val vm = HomeViewModel(
+            focusSessionRepository = fakeRepo,
+            clock = tamperClock,
+            userPreferencesRepository = fakePrefsRepo,
+            authRepository = fakeAuthRepo,
+        )
+
+        // Device wall clock jumped 2 hours ahead, while monotonic elapsed only advanced 60s
+        epochMs += 2 * 3_600_000L
+        elapsedClockMs += 60_000L
+
+        val state = vm.uiState.first()
+        assertEquals(60_000L, state.sessionElapsedMs)
+        assertEquals(24 * 60 * 1000L, state.sessionRemainingMs)
     }
 }

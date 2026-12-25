@@ -42,7 +42,7 @@ import com.focusflow.core.data.local.entity.UserEssentialAppEntity
         StudyChannelEntity::class,
         TaskEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class FocusFlowDatabase : RoomDatabase() {

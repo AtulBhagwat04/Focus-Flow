@@ -44,6 +44,8 @@ class TimerViewModel @Inject constructor(
     val uiState: StateFlow<TimerUiState> = _uiState.asStateFlow()
 
     private var tickerJob: Job? = null
+    private var pendingTaskSeconds = 0
+    private var lastObservedRunningSessionId: String? = null
 
     init {
         observeData()
@@ -94,9 +96,10 @@ class TimerViewModel @Inject constructor(
 
                 val isRunning = session?.state == SessionState.RUNNING
                 val isPaused = session?.state == SessionState.PAUSED
-                val elapsed = session?.elapsedDurationMs(now) ?: 0L
-                val remaining = session?.remainingDurationMs(now) ?: targetDuration
-                val progress = session?.progressFraction(now) ?: 0f
+                val elapsedClock = clock.elapsedRealtime()
+                val elapsed = session?.elapsedDurationMs(now, elapsedClock) ?: 0L
+                val remaining = session?.remainingDurationMs(now, elapsedClock) ?: targetDuration
+                val progress = session?.progressFraction(now, elapsedClock) ?: 0f
 
                 current.copy(
                     session = session,
@@ -114,6 +117,7 @@ class TimerViewModel @Inject constructor(
             }
 
             if (session?.state == SessionState.RUNNING) {
+                lastObservedRunningSessionId = session.id
                 if (tickerJob?.isActive != true) {
                     startTicker(session)
                 }
@@ -129,9 +133,10 @@ class TimerViewModel @Inject constructor(
             while (isActive) {
                 delay(TICK_INTERVAL_MS)
                 val now = clock.now()
-                val elapsed = session.elapsedDurationMs(now)
-                val remaining = session.remainingDurationMs(now)
-                val progress = session.progressFraction(now)
+                val elapsedClock = clock.elapsedRealtime()
+                val elapsed = session.elapsedDurationMs(now, elapsedClock)
+                val remaining = session.remainingDurationMs(now, elapsedClock)
+                val progress = session.progressFraction(now, elapsedClock)
 
                 _uiState.update { current ->
                     current.copy(
@@ -141,17 +146,28 @@ class TimerViewModel @Inject constructor(
                     )
                 }
 
-                // Record progress to active task every second
+                // Batch task progress writes to every 60s (and lifecycle transitions) instead of 1Hz disk/network spam
                 val currentTask = _uiState.value.activeTask
                 if (currentTask != null) {
-                    taskRepository.recordFocusProgress(currentTask.id, 1)
+                    pendingTaskSeconds++
+                    if (pendingTaskSeconds >= TASK_PROGRESS_BATCH_SECONDS) {
+                        flushPendingTaskProgress(currentTask.id)
+                    }
                 }
 
-                if (session.isTargetReached(now)) {
+                if (session.isTargetReached(now, elapsedClock)) {
                     onCompleteClicked()
                     break
                 }
             }
+        }
+    }
+
+    private suspend fun flushPendingTaskProgress(taskId: String?) {
+        val toFlush = pendingTaskSeconds
+        pendingTaskSeconds = 0
+        if (taskId != null && toFlush > 0) {
+            taskRepository.recordFocusProgress(taskId, toFlush)
         }
     }
 
@@ -162,6 +178,7 @@ class TimerViewModel @Inject constructor(
 
     fun onStartClicked() {
         viewModelScope.launch {
+            pendingTaskSeconds = 0
             val state = _uiState.value
             val started = focusSessionRepository.startSession(
                 mode = state.selectedMode,
@@ -175,11 +192,11 @@ class TimerViewModel @Inject constructor(
     }
 
     fun onPauseClicked() {
-        // In strict focus mode, users cannot pause/stop the timer until completed
         if (_uiState.value.isStrictFocusModeEnabled && _uiState.value.isActive) {
             return
         }
         viewModelScope.launch {
+            flushPendingTaskProgress(_uiState.value.activeTask?.id)
             focusSessionRepository.pauseSession()
             ambientAudioPlayer.pause()
         }
@@ -198,18 +215,31 @@ class TimerViewModel @Inject constructor(
         val session = _uiState.value.session
         val isStrict = _uiState.value.isStrictFocusModeEnabled
         val now = clock.now()
+        val elapsedClock = clock.elapsedRealtime()
 
-        // In strict focus mode, users cannot stop or complete early before the timer has elapsed
-        if (isStrict && session != null && !session.isTargetReached(now)) {
+        if (isStrict && session != null && !session.isTargetReached(now, elapsedClock)) {
             return
         }
 
         viewModelScope.launch {
-            val activeTaskId = _uiState.value.activeTask?.id
-            if (activeTaskId != null) {
-                taskRepository.completeTask(activeTaskId)
-            }
+            val activeTask = _uiState.value.activeTask
             val completed = focusSessionRepository.completeSession()
+            if (activeTask != null && completed != null) {
+                val remainderSec = pendingTaskSeconds.coerceAtLeast(0)
+                pendingTaskSeconds = 0
+                val completedSec = (completed.elapsedDurationMs(now, elapsedClock) / 1000L).toInt()
+                val additional = maxOf(remainderSec, completedSec - activeTask.completedSeconds)
+                    .coerceAtLeast(0)
+                if (additional > 0) {
+                    taskRepository.recordFocusProgress(activeTask.id, additional)
+                }
+                val targetSeconds = activeTask.durationMinutes * 60
+                if (completedSec >= targetSeconds || activeTask.completedSeconds + additional >= targetSeconds) {
+                    taskRepository.completeTask(activeTask.id)
+                }
+            } else {
+                pendingTaskSeconds = 0
+            }
             ambientAudioPlayer.stop()
             stopTicker()
 
@@ -231,11 +261,11 @@ class TimerViewModel @Inject constructor(
     }
 
     fun onAbortClicked() {
-        // In strict focus mode, users cannot stop or abort the timer until completed
         if (_uiState.value.isStrictFocusModeEnabled && _uiState.value.isActive) {
             return
         }
         viewModelScope.launch {
+            flushPendingTaskProgress(_uiState.value.activeTask?.id)
             focusSessionRepository.abortSession()
             ambientAudioPlayer.stop()
             stopTicker()
@@ -316,5 +346,6 @@ class TimerViewModel @Inject constructor(
     companion object {
         private const val TICK_INTERVAL_MS = 1000L
         private const val DEFAULT_COUNTDOWN_MS = 25 * 60 * 1000L
+        private const val TASK_PROGRESS_BATCH_SECONDS = 60
     }
 }

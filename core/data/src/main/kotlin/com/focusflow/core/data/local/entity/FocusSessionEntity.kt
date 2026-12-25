@@ -22,6 +22,9 @@ data class FocusSessionEntity(
     val totalPausedDurationMs: Long = 0L,
     val completedAtEpochMs: Long? = null,
     val xpEarned: Int = 0,
+    val startedAtElapsedMs: Long? = null,
+    val pausedAtElapsedMs: Long? = null,
+    val accumulatedElapsedBeforeCurrentRunMs: Long = 0L,
 )
 
 fun FocusSessionEntity.asDomainModel(): FocusSession {
@@ -53,6 +56,9 @@ fun FocusSessionEntity.asDomainModel(): FocusSession {
         totalPausedDurationMs = totalPausedDurationMs,
         completedAtEpochMs = completedAtEpochMs,
         xpEarned = xpEarned,
+        startedAtElapsedMs = startedAtElapsedMs,
+        pausedAtElapsedMs = pausedAtElapsedMs,
+        accumulatedElapsedBeforeCurrentRunMs = accumulatedElapsedBeforeCurrentRunMs,
     )
 }
 
@@ -84,5 +90,8 @@ fun FocusSession.asEntity(): FocusSessionEntity {
         totalPausedDurationMs = totalPausedDurationMs,
         completedAtEpochMs = completedAtEpochMs,
         xpEarned = xpEarned,
+        startedAtElapsedMs = startedAtElapsedMs,
+        pausedAtElapsedMs = pausedAtElapsedMs,
+        accumulatedElapsedBeforeCurrentRunMs = accumulatedElapsedBeforeCurrentRunMs,
     )
 }
